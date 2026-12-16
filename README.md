@@ -1,5 +1,13 @@
-# Portfolio 2026 · Round 63
+# Yuanlong Zhu · Portfolio 66
 
-Run npm run dev to serve locally. Run npm run check to validate the scene, responsive layout and project assets and regenerate dist. Deploy the contents of dist.
+Use Node 22 or later. No package installation is needed.
 
-Desktop uses a title directory with hover and focus previews. At 760px and below the three models stack vertically and the directory uses inline images. Architecture and Research share projects but use different lead images. Original images open at their native resolution. Contact links to LinkedIn.
+- npm run dev serves the site at http://localhost:4173/
+- npm run check validates geometry, mobile projections, assets, frame scheduling and the static build.
+- Publish the contents of dist or upload the DEPLOY archive to a static host with index.html at the root. Hash URLs need no rewrites.
+
+Content is in content-data.js. The first image is the cover and the second image opens architectural cases. Each case has a unique section and slug. The image viewer supports arrows, zoom, Escape and touch scrolling. Profile and LinkedIn are in app.js and ui-view.js.
+
+assets/plates contains individual artworks extracted from the two supplied portfolios. The file prefix F denotes Final_Portfolio-2.pdf and 2 denotes 2024_4.pdf. Remaining digits are PDF object references. plates.js records the exported dimensions. Assets are encoded as WebP at up to 2300 by 2400 pixels.
+
+The home scene uses Three.js with local assets. models.js draws a single folded binding, abstract architectural massing and bent tracing papers. Material references from Final_Portfolio-2.pdf are the F14 foldout, F317 section and F44 cast model base. The F36 plate is mapped beneath the tracing paper. craft.js shades these finishes, and contact-shadows.js follows each footprint. The responsive camera and poses are in camera-rig.js and scene-layout.js. The fallback uses still images. The mobile preview was tested in browser viewports, not on physical devices.

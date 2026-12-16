@@ -1,5 +1,7 @@
+import './viewer.js';
+
 import {createStudioRelays} from './studio-relays.js';
-import {MODEL_ASSETS,CONTACT_LAYOUT,DESK_NORMAL} from './runtime-assets.js';
+import {DESK_NORMAL} from './runtime-assets.js';
 import { fitStudioCamera } from './camera-rig.js';
 import * as T from './assets/three.module.js';
 import {PALETTE} from './palette.js';
@@ -10,8 +12,8 @@ import { createModels } from './models.js';
 import { HOME_TRANSFORMS, homePose } from './scene-layout.js';
 import { createFloorReflection } from './floor-reflection.js';
 import { createUIReflectionProxies } from './ui-reflection-proxies.js';
-import { names, cats, titles, subs, statements } from './content-data.js';
-import { applyViewState, syncFilterButtons, renderIndex, showProjectDetail, hideProjectDetail, showInfo } from './ui-view.js';
+import { PROJECT_RECORDS, names, cats, titles, subs, statements } from './content-data.js';
+import { openCase, applyViewState, syncFilterButtons, renderIndex, showProjectDetail, hideProjectDetail, showInfo } from './ui-view.js';
 import { createLiquidHeader } from './liquid-header.js';
 import { createLiquidPanels } from './liquid-panels.js';
 import { initUIMotion } from './ui-motion.js';
@@ -24,7 +26,7 @@ const lowPower = navigator.hardwareConcurrency && navigator.hardwareConcurrency 
 const easeInOutExpo = (t) => t <= 0 ? 0 : t >= 1 ? 1 : t < .5 ? Math.pow(2, 20 * t - 10) / 2 : (2 - Math.pow(2, -20 * t + 10)) / 2;
 
 let state = 'home';
-let selected = 0;
+let selected = 1;
 let filter = 'All';
 let renderer, scene, camera, floorReflection, runtime, uiReflectionProxies;
 let liquidHeader, liquidPanels, ground, hemisphereLight, fillLight, studioRelays;
@@ -57,8 +59,8 @@ let particleTime = 0;
 let panelReflectionHover = 0, wasLiftMoving = false;
 
 function drawFrame({ reflection = false } = {}) {
-  if (!renderer || !scene || !camera) return;
-  if(studioRelays)studioRelays.group.visible=state==='home';
+  if (!renderer || !scene || !camera || state==='index') return;
+  if(studioRelays)studioRelays.group.visible=false;
   scene.updateMatrixWorld(true);
   if (reflection) floorReflection?.update(camera);
   renderer.setRenderTarget(null);
@@ -102,10 +104,10 @@ function applyStudioTime(nextHour,{refreshShadow=true}={}){
   ground?.userData?.setStudioTime?.(studioHour);
   if(keyLight){
     keyLight.color.copy(keyColor);
-    keyLight.intensity=daylight?.72+.28*solarHeight:.44;
+    keyLight.intensity=daylight?1.4+.46*solarHeight:1.05;
     keyLight.position.set(
-      daylight?T.MathUtils.lerp(-8.6,8.6,phase):4.8,
-      daylight?7.0+5.2*solarHeight:8.2,
+      daylight?T.MathUtils.lerp(-10,-3,phase):4.8,
+      daylight?6.0+3.2*solarHeight:7.2,
       daylight?5.8:3.4
     );
   }
@@ -213,7 +215,7 @@ function syncHomeLabelsToObjects() {
     const label = labels[i];
     const r = getProjectedScreenBox(box);
     if (!label || !r) return;
-    const gap = Math.max(14, Math.min(24, innerHeight * .022));
+    const gap = innerWidth<=760?4:Math.max(14, Math.min(24, innerHeight * .022));
     label.style.left = `${T.MathUtils.clamp(r.centerX, 95, innerWidth - 95)}px`;
     label.style.top = `${T.MathUtils.clamp(r.maxY + gap, 90, innerHeight - 96)}px`;
   });
@@ -402,13 +404,14 @@ function updateScene(dt, now) {
     if (now >= resizeDeadline) {
       resizePending = false;
       layout(false);
-      if (state !== 'home') startTransition();
+      if (state !== 'home') return 0;
       flags |= FRAME_RENDER | FRAME_REFLECTION;
     } else {
       flags |= FRAME_ACTIVE;
     }
   }
 
+  if(state!=='home')return 0;
   resolvePointer();
   particleTime += dt;
   const positionEase = reduced ? 1 : 1 - Math.pow(.76, dt * 60);
@@ -436,7 +439,7 @@ function updateScene(dt, now) {
 }
 
 function updateHomeComposition(){
- home=models.map((root,i)=>homePose(i,innerWidth));
+ home=models.map((root,i)=>homePose(i,innerWidth,innerHeight));
  homeHeaderBoxes=models.map((root,i)=>{
   const saved={p:root.position.clone(),s:root.scale.clone(),r:root.rotation.y};
   const h=home[i];root.position.set(h.x,0,h.z);root.scale.setScalar(h.s);root.rotation.y=h.r;root.updateMatrixWorld(true);
@@ -465,7 +468,7 @@ function layout(request = true) {
 }
 
 function drawIndex() {
-  renderIndex({ state, selected, filter, cats, titles, subs, onOpen: (item) => { showProjectDetail(item); setTimeout(syncPanelFloorReflection, 20); runtime?.request(FRAME_RENDER); } });
+  renderIndex({ state, selected, filter, cats, titles, subs, onOpen: (item) => { openCase(item); setTimeout(syncPanelFloorReflection, 20); runtime?.request(FRAME_RENDER); } });
 }
 function handleFilter(nextFilter) {
   hideProjectDetail();
@@ -486,15 +489,27 @@ function navigate(s, i = selected, push = true) {
   drawIndex();
   setTimeout(syncPanelFloorReflection, 16);
   if (push) history.pushState({ state, selected }, '', state === 'home' ? '#home' : '#' + names[i].toLowerCase() + '/' + state);
-  startTransition();
+  if(state==='home'&&models.length&&runtime&&contactShadows){
+    transition=null;
+    layout(false);
+    models.forEach((m,i)=>{const t=home[i];m.position.set(t.x,0,t.z);m.rotation.y=t.r;m.scale.setScalar(t.s)});
+    glowCurrentStrength=glowTargetStrength=0;
+    syncContactShadows();markStaticShadowsDirty();runtime.request(FRAME_RENDER|FRAME_REFLECTION);
+  }
 }
 function readHash(push = false, immediate = false) {
   const h = location.hash.slice(1).split('/');
   const i = names.findIndex(x => x.toLowerCase() === h[0]);
-  const nextState = i >= 0 && ['preview', 'index'].includes(h[1]) ? h[1] : 'home';
+  const nextState=i>=0?'index':'home';
+  const index=PROJECT_RECORDS[i]?.findIndex(r=>r.id===h[1])??-1;
+  const open=()=>{if(index>=0)showProjectDetail({...PROJECT_RECORDS[i][index],selected:i,index})};
   const nextSelected = Math.max(0, i);
   if (!immediate) {
-    navigate(nextState, nextSelected, push);
+    if(state==='index'&&nextState==='index'&&selected===i){
+      if(index<0)hideProjectDetail();else open();
+      return;
+    }
+    navigate(nextState,nextSelected,push);open();
     return;
   }
 
@@ -507,6 +522,7 @@ function readHash(push = false, immediate = false) {
   filter = 'All';
   applyViewState({ state, selected, names, cats, statements, filter, onFilter: handleFilter });
   drawIndex();
+  open();
   const targets = getTargets();
   models.forEach((m, index) => {
     const t = targets[index];
@@ -522,29 +538,39 @@ function readHash(push = false, immediate = false) {
 
 function bindUI() {
   bindStudioTimeUI();
+  const print=document.querySelector('.home-print');
+  document.querySelectorAll('.object-label').forEach((b,i)=>{
+    const pick=()=>print.dataset.focus=i;
+    b.addEventListener('pointerenter',pick);
+    b.addEventListener('focus',pick);
+  });
   $('#brand').onclick = () => navigate('home');
-  $('#archive').onclick = () => navigate('index', selected);
+  $('#archive').onclick=()=>{
+    if(document.body.classList.contains('detail-open'))exitCase();
+    else if(state==='index')document.querySelector('#category').scrollTop=0;
+    else navigate('index',1);
+  };
+  document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>navigate('index',+b.dataset.section));
   $('#enter').onclick = () => navigate('index');
-  $('#back').onclick = () => navigate(state === 'index' && innerWidth>760 && document.documentElement.dataset.renderer!=='fallback' ? 'preview' : 'home');
-  document.querySelectorAll('[data-category]').forEach(b => b.onclick = () => navigate(innerWidth<=760?'index':'preview', +b.dataset.category));
+  $('#back').onclick = () => navigate('home');
+  document.querySelectorAll('[data-category]').forEach(b => b.onclick = () => navigate('index', +b.dataset.category));
   $('.close').onclick = () => $('#info').close();
-  $('#detail-close').onclick = () => { hideProjectDetail(); setTimeout(syncPanelFloorReflection, 190); runtime?.request(FRAME_RENDER); };
+  function exitCase(){
+    if(history.state?.caseId){history.back();return}
+    history.replaceState({state,selected},'', '#'+names[selected].toLowerCase()+'/index');
+    hideProjectDetail();
+  }
+  $('#detail-close').onclick = () => { exitCase(); setTimeout(syncPanelFloorReflection, 190); runtime?.request(FRAME_RENDER); };
   $('#info').addEventListener('click', e => { if (e.target === $('#info')) $('#info').close(); });
-  document.querySelectorAll('[data-dialog]').forEach(b => b.onclick = () => showInfo(b.dataset.dialog === 'about' ? 'Yuanlong Zhu' : 'Contact', b.dataset.dialog === 'about' ? 'Selected work from Columbia GSAPP, 2023.' : 'linkedin.com/in/yuanlongzhu'));
+  document.querySelectorAll('[data-dialog]').forEach(b => b.onclick = () => showInfo(b.dataset.dialog === 'about' ? 'Yuanlong Zhu' : 'Contact', b.dataset.dialog === 'about' ? 'Architecture, writing and research, 2021–2023.' : 'linkedin.com/in/yuanlongzhu'));
   window.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || $('#info').open) return;
-    if (document.body.classList.contains('detail-open')) { hideProjectDetail(); setTimeout(syncPanelFloorReflection, 190); runtime?.request(FRAME_RENDER); return; }
-    navigate(state === 'index' && innerWidth>760 && document.documentElement.dataset.renderer!=='fallback' ? 'preview' : 'home');
+    if (e.key !== 'Escape' || $('#info').open || document.querySelector('.viewer').open) return;
+    if (document.body.classList.contains('detail-open')) { exitCase(); setTimeout(syncPanelFloorReflection, 190); runtime?.request(FRAME_RENDER); return; }
+    navigate('home');
   });
   window.addEventListener('popstate', () => readHash(false));
   window.addEventListener('ui-panel-light', (e) => { panelReflectionHover = e.detail?.active ? 1 : 0; syncPanelFloorReflection(); runtime?.request(FRAME_RENDER | FRAME_REFLECTION); });
-  let wheelTime = 0;
-  window.addEventListener('wheel', e => {
-    if (state === 'home' && Math.abs(e.deltaY) > 25 && performance.now() - wheelTime > 1000) {
-      wheelTime = performance.now();
-      navigate('preview', Math.min(2, Math.max(0, Math.floor((innerWidth<=760?e.clientY/innerHeight:e.clientX/innerWidth)*3))));
-    }
-  }, { passive: true });
+
 }
 
 function bindSceneInput() {
@@ -568,7 +594,7 @@ function bindSceneInput() {
       const d = raycaster.ray.origin.distanceToSquared(hitPoint);
       if (d < bestDistance) { bestDistance = d; bestIndex = i; }
     }
-    if (bestIndex >= 0) navigate(innerWidth<=760?'index':'preview', bestIndex);
+    if (bestIndex >= 0) navigate('index', bestIndex);
   });
   renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); runtime.setPaused(true); $('#failure').hidden = false; });
   renderer.domElement.addEventListener('webglcontextrestored', () => {
@@ -605,8 +631,12 @@ async function init() {
     bindUI();
     initUIMotion();
     initSurfaceLightInteraction();
+    if(names.some(name=>location.hash.startsWith('#'+name.toLowerCase()+'/'))){
+      readHash(false);
+      document.documentElement.dataset.boot='ready';
+    }
     renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, lowPower ? 1.0 : 1.18));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, lowPower ? 1.25 : 1.7));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.VSMShadowMap;
     renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -625,7 +655,7 @@ async function init() {
 
     const pmrem = new T.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(createStudioEnvironment(), .04).texture;
-    scene.environmentIntensity = 1.05;
+    scene.environmentIntensity = .58;
     pmrem.dispose();
 
     const loader = new T.TextureLoader();
@@ -641,7 +671,7 @@ async function init() {
     scene.add(ground);
 
     hemisphereLight=new T.HemisphereLight(0xfffbf2,0x96938d,.28);scene.add(hemisphereLight);
-    keyLight=new T.DirectionalLight(0xfff0d7,.82);keyLight.position.set(-6.7,10.2,5.6);keyLight.castShadow=true;keyLight.shadow.mapSize.set(lowPower?768:1024,lowPower?768:1024);Object.assign(keyLight.shadow.camera,{left:-8,right:8,top:6,bottom:-4,near:.1,far:28});keyLight.shadow.bias=-.00008;keyLight.shadow.normalBias=.0048;keyLight.shadow.radius=4.5;keyLight.shadow.blurSamples=lowPower?4:6;keyLight.shadow.autoUpdate=false;keyLight.shadow.needsUpdate=true;scene.add(keyLight);
+    keyLight=new T.DirectionalLight(0xfff0d7,.82);keyLight.position.set(-6.7,10.2,5.6);keyLight.castShadow=true;keyLight.shadow.mapSize.set(lowPower?768:1024,lowPower?768:1024);Object.assign(keyLight.shadow.camera,{left:-8,right:8,top:6,bottom:-4,near:.1,far:28});keyLight.shadow.bias=-.00008;keyLight.shadow.normalBias=.0048;keyLight.shadow.radius=6.8;keyLight.shadow.blurSamples=lowPower?5:9;keyLight.shadow.autoUpdate=false;keyLight.shadow.needsUpdate=true;scene.add(keyLight);
     keyCompanionLight=new T.DirectionalLight(0xfff8e9,.24);keyCompanionLight.position.set(3.8,7.6,1.6);keyCompanionLight.castShadow=false;scene.add(keyCompanionLight);
     fillLight=new T.DirectionalLight(0xf4f0e8,.15);fillLight.position.set(6.4,6.4,-4.4);scene.add(fillLight);
 
@@ -695,8 +725,10 @@ async function init() {
 
     studioRelays=createStudioRelays(scene);
     studioRelays.layout(innerWidth);
-    // Portfolio-derived live PBR surfaces; preserve the original model geometry.
-    models = createModels();
+    // Build the three model groups once.
+    const plate=await loader.loadAsync('assets/plates/F36.webp');
+    plate.colorSpace=T.SRGBColorSpace;plate.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+    models = createModels(plate);
     models.forEach((m, i) => {
       const f = HOME_TRANSFORMS[i]; m.scale.set(f[2], f[3], f[5]);
       const root = new T.Group(); root.add(m); root.position.set(f[0], 0, f[1]); root.rotation.y = f[4];
@@ -704,42 +736,12 @@ async function init() {
     });
     updateHomeComposition();
 
-    const json=async url=>{const r=await fetch(url);if(!r.ok)throw Error('Missing '+url);return r.json();};
-    const [uvSets,contactLayout,contactMaps]=await Promise.all([
-      Promise.all(MODEL_ASSETS.map(a=>json(a.uv))),
-      json(CONTACT_LAYOUT),
-      Promise.all(MODEL_ASSETS.map(a=>loader.loadAsync(a.contact)))
-    ]);
-    const drawingTexture=await loader.loadAsync('assets/portfolio/folio-06.webp');drawingTexture.colorSpace=T.SRGBColorSpace;drawingTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-    const drawingPaper=new T.MeshStandardMaterial({map:drawingTexture,color:0xf4f3ec,roughness:.87,side:T.DoubleSide});
-    const blankPaper=new T.MeshStandardMaterial({color:0xf0efe7,roughness:.90,side:T.DoubleSide});
-    const linenCover=new T.MeshPhysicalMaterial({color:0xb8d4d5,roughness:.66,clearcoat:.035,metalness:0,specularIntensity:.25});
-    const ochreRibbon=new T.MeshStandardMaterial({color:0xad8649,roughness:.85});
-    const oldMaterials=new Set();
-    const paperEdgeMaterial=new T.MeshStandardMaterial({color:0xe6e3d9,roughness:.91,metalness:0});paperEdgeMaterial.name='Clean uncoated cut paper';
-    const clipMaterial=new T.MeshPhysicalMaterial({color:0xc5c5c5,metalness:1,roughness:.24,envMapIntensity:1.25});clipMaterial.name='Round44 neutral steel clip';
-    models.forEach((root,i)=>{
-      root.traverse(o=>{
-        if(!o.isMesh)return;const uv=uvSets[i][o.name];if(o.geometry.index)o.geometry=o.geometry.toNonIndexed();
-        if(!uv||uv.length!==o.geometry.attributes.position.count*2)throw Error('Baked UV mismatch: '+o.name);
-        const native=o.material;
-        o.geometry.setAttribute('uv1',new T.Float32BufferAttribute(uv,2));oldMaterials.add(o.material);o.material=o.name==='Bent satin steel paperclip'?clipMaterial:o.name.startsWith('Bound paper gathering')?paperEdgeMaterial:blankPaper;o.receiveShadow=false;o.castShadow=true;
-        if(i===1){o.material=native.clone();o.material.envMapIntensity=.85;o.receiveShadow=true;}
-        if(i===0&&/cloth cover|binding spine/.test(o.name))o.material=linenCover;
-        if(o.name==='Woven bookmark ribbon')o.material=ochreRibbon;
-        if(i===2&&o.name.startsWith('Loose research sheet')){
-          o.material=o.name==='Loose research sheet 8'?drawingPaper:blankPaper;
-          if(o.material===drawingPaper){const pos=o.geometry.attributes.position,uvs=[];o.geometry.computeBoundingBox();const b=o.geometry.boundingBox;for(let k=0;k<pos.count;k++)uvs.push((pos.getX(k)-b.min.x)/(b.max.x-b.min.x),1-(pos.getZ(k)-b.min.z)/(b.max.z-b.min.z));o.geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));}
-        }
-      });
-    });
-    oldMaterials.forEach(m=>m.dispose());
-    contactShadows=createContactShadows(scene,models,contactLayout,contactMaps,floorReflection);
+    contactShadows=createContactShadows(models,floorReflection);
     floorReflection.setTransientObjects([flashlight,beamHalo,beamParticles,...contactShadows.meshes,...uiReflectionProxies.contacts,...liquidHeader.transientObjects]);
 
     bindSceneInput();
     layout(false);
-    readHash(false, true);
+    if(state==='home')readHash(false,true);
 
     // Wait for the local display fonts before exposing the first frame so header/label
     // measurements cannot shift after the scene is visible.
@@ -753,7 +755,7 @@ async function init() {
     // before any planar/glass capture. This prevents stale first-load or bfcache beam ghosts.
     resetTransientLighting();
     floorReflection.clear();
-    renderer.compile(scene, camera);
+    if(state==='home')renderer.compile(scene, camera);
     syncContactShadows();
     markStaticShadowsDirty();
     drawFrame({ reflection: true });

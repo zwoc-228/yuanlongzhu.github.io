@@ -7,11 +7,14 @@ import {HOME_TRANSFORMS} from '../scene-layout.js';
 import {fitStudioCamera} from '../camera-rig.js';
 import {headerMetrics} from '../liquid-header.js';
 const models=createModels();
-for(const [i,name] of ['writing','architecture','research'].entries()){
- const uv=JSON.parse(fs.readFileSync(new URL(`../assets/${name}-bake-uv.json`,import.meta.url)));
- models[i].traverse(o=>{if(!o.isMesh)return;const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry;assert.equal(uv[o.name]?.length,g.attributes.position.count*2,o.name);});
+for(const [i,name,count] of [[0,'Folded cover',1],[1,'Cast acrylic base',1],[2,'Study sheet',4],[2,'Tracing paper',1]]){
+ assert.equal(models[i].children.filter(o=>o.name===name).length,count);
 }
-assert.equal(models[0].getObjectByName('Inset hinge on cover'),undefined);
+assert(models[1].children.filter(o=>o.material.transparent).length>=3);
+for(const model of models)model.traverse(o=>{
+ if(!o.isMesh)return;
+ for(const a of Object.values(o.geometry.attributes))assert(a.array.every(Number.isFinite),o.name);
+});
 const sweep=createStudioBackdrop({hour:12}),p=sweep.geometry.attributes.position,n=sweep.geometry.attributes.normal;
 assert(Math.abs(p.getY(0))<1e-6);assert(Math.abs(p.getZ(0)-26.2)<1e-6);
 assert(Math.abs(p.getY(2))<1e-6);assert(Math.abs(p.getZ(2)+3.8)<1e-6);
@@ -30,4 +33,4 @@ for(const [w,h] of [[390,844],[768,1024],[1024,768],[1440,900],[1920,1080]]){
  const transition=new T.Vector3(0,-.016,-3.8).project(c);
  console.log(`${w}x${h}: objects fit; cove starts at ${Math.round((1-transition.y)*h/2)}px`);
 }
-console.log('PASS: UV compatibility, hinge removal, sweep continuity, shared header alignment.');
+console.log('PASS: studio models, finite buffers, sweep continuity, shared header alignment.');

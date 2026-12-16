@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en" data-boot="loading" data-scene-ready="false">
 <head>
-  <meta name="portfolio-build" content="round63">
+  <meta name="portfolio-build" content="round66">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#dedede">
@@ -15,20 +15,10 @@
   <div id="scene" aria-label="Three dimensional portfolio objects"></div>
   <div id="failure" hidden role="status">Interactive 3D could not load on this device. You can still explore the categories below.</div>
 
-  <header class="site-header liquid-header" data-mode="collapsed">
-    <button class="header-trigger" type="button" aria-label="Expand navigation" aria-controls="header-links" aria-expanded="false"></button>
-    <div id="header-links" class="header-links" inert>
-      <nav class="profession" aria-label="Portfolio sections">
-        <button data-category="0" data-role-index="2">Writing</button>
-        <button data-category="1" data-role-index="0">Architecture</button>
-        <button data-category="2" data-role-index="1">Research</button>
-      </nav>
-      <nav class="primary-links" aria-label="Primary navigation">
-        <button id="brand" aria-label="Return to home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9"/></svg></button><button id="archive">Archive</button><button data-dialog="about">About</button><button data-dialog="contact">Contact</button>
-      </nav>
-    </div>
-
+  <header class="site-header">
+    <nav aria-label="Primary"><button id="archive">Work</button><button id="brand" aria-label="Return to home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9"/></svg></button><button data-dialog="about">Info</button></nav>
   </header>
+  <div class="home-print" aria-hidden="true"></div>
   <aside class="studio-controls" aria-label="Studio lighting"><button id="studio-time-toggle" class="studio-time-toggle" type="button" aria-haspopup="dialog" aria-controls="studio-time-panel" aria-expanded="false"><span class="time-icon" aria-hidden="true">◐</span><span id="studio-time-short">Local</span></button>    <div id="studio-time-panel" class="studio-time-panel" hidden>
       <div class="studio-time-heading"><span>Studio light</span><output id="studio-time-readout">12:00</output></div>
       <select id="studio-timezone" hidden aria-label="Device timezone"><option value="local">Device timezone</option></select>
@@ -54,7 +44,7 @@
 
     <section id="category" hidden>
       <aside class="category-panel liquid-panel-dom">
-        <h1 id="category-title"></h1>
+        <h1 id="category-title"></h1><nav id="sections" aria-label="Sections"><button data-section="0">Writing</button><button data-section="1">Architecture</button><button data-section="2">Research</button></nav>
         <div id="filters"></div>
         <div class="category-actions">
           <button id="enter"><span>View all</span> ↗</button>
@@ -71,7 +61,7 @@
           <p id="detail-text"></p>
           <details class="project-credits"><summary>Project details</summary><div class="detail-meta"><span id="detail-category"></span><span id="detail-year"></span></div></details>
         </div>
-        <div id="project-plates" class="project-plates"></div>
+        <div id="project-plates" class="project-plates"></div><button id="next-work"></button>
       </aside>
     </section>
   </main>

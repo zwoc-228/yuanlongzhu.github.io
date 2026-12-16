@@ -20,7 +20,7 @@ const result={
     fullEffectFloorRT:/const W=1024,H=576/.test(floor),
     reflectionPreblur:/blurA/.test(floor)&&/blurB/.test(floor)&&!floor.includes('for(int ix=-2;ix<=2;ix++)'),
     noStaleCapture:!app.includes('copyFramebufferToTexture')&&!app.includes('glassCaptureReady'),
-    stableArchitectureGeometry:app.includes('preserve the original model geometry')&&!app.includes('setArchitectureGlassDetail'),
+    stableArchitectureGeometry:app.split("createModels(plate)").length===2&&!app.includes('setArchitectureGlassDetail'),
     coarseHitTesting:app.includes('intersectBox')&&!app.includes('intersectObjects(models, true)'),
     synchronousShadowRefresh:app.includes('markStaticShadowsDirty')&&!app.includes('transitionFrame')&&!app.includes('hoverShadowTick')
   }
