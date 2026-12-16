@@ -5,7 +5,7 @@ export function createContactShadows(roots,reflection){
  const meshes=roots.map((root,i)=>{
   const model=root.children[0];
   model.updateMatrix();
-  const parts=model.children.filter(m=>['Lower board','Cast acrylic base','Study sheet'].includes(m.name));
+  const parts=model.children.filter(m=>m.userData.grounded||['Lower board','Study sheet'].includes(m.name));
   const layers=parts.map(m=>{
     m.updateMatrix();m.geometry.computeBoundingBox();
     return m.geometry.boundingBox.clone().applyMatrix4(m.matrix).applyMatrix4(model.matrix);
@@ -17,7 +17,7 @@ export function createContactShadows(roots,reflection){
   const inv=parts.map(m=>new T.Matrix4().multiplyMatrices(model.matrix,m.matrix).invert());
   const rects=parts.map(m=>new T.Vector2(m.geometry.boundingBox.max.x,m.geometry.boundingBox.max.z));
   const material=new T.ShaderMaterial({transparent:true,depthWrite:false,toneMapped:false,
-   uniforms:{invPlan:{value:inv},rects:{value:rects},lift:{value:0},opacity:{value:i===1?.28:i===2?.35:.49}},
+   uniforms:{invPlan:{value:inv},rects:{value:rects},lift:{value:0},opacity:{value:i===1?.51:i===2?.35:.49}},
    vertexShader:`varying vec2 p;void main(){p=vec2(position.x,-position.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
    fragmentShader:`uniform mat4 invPlan[${layers.length}];uniform vec2 rects[${layers.length}];uniform float lift,opacity;varying vec2 p;
    void main(){float a=0.;
@@ -25,7 +25,7 @@ export function createContactShadows(roots,reflection){
      vec2 point=(invPlan[j]*vec4(p+vec2(${x.toFixed(6)},${z.toFixed(6)}),0.,1.).xzyw).xz;
      vec2 q=abs(point)-rects[j]+.05;
      float d=length(max(q,0.))+min(max(q.x,q.y),0.)-.05;
-     float h=float(j)*.08+lift*.28;
+     float h=${i===2?'float(j)*.08':'0.'}+lift*.28;
      float tight=1.-smoothstep(-.06-h,.075+h,d);
      float broad=1.-smoothstep(-.18-h,.34+h,d);
      a=max(a,mix(tight,broad,.48)/(1.+h*4.));

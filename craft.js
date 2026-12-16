@@ -6,18 +6,20 @@ import {RoundedBoxGeometry} from './assets/RoundedBoxGeometry.js';
 export function finish(color,kind='paper',opacity=1){
  const [roughness,coat,grain]={
   paper:[.86,.01,.094],board:[.65,.045,.105],mineral:[.59,.06,.082],
-  vellum:[.54,.12,.048],cast:[.27,.52,.022],satin:[.38,.26,.038]
+  vellum:[.54,.12,.048],steel:[.315,.24,.031],silver:[.41,.09,.043],opal:[.22,.61,.016],satin:[.38,.26,.038]
  }[kind];
  const translucent=opacity<1;
  const m=new T.MeshPhysicalMaterial({color,roughness,clearcoat:coat,clearcoatRoughness:roughness*.76,
    opacity,transparent:translucent,depthWrite:!translucent,side:translucent?T.DoubleSide:T.FrontSide});
+ if(kind==='steel')m.metalness=.57;
+ if(kind==='silver')m.metalness=.36;
  m.customProgramCacheKey=()=>kind;
  m.onBeforeCompile=s=>{
   s.uniforms.uGrain={value:grain};
-  s.vertexShader='varying vec3 localP;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+  s.vertexShader='varying vec3 localP,localEye;\n'+s.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
-    localP=position;`);
-  s.fragmentShader='varying vec3 localP; uniform float uGrain;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+    localP=position;localEye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;`);
+  s.fragmentShader='varying vec3 localP,localEye; uniform float uGrain;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
     vec2 uvGrain=floor((localP.xz+localP.y*vec2(.42,1.))*210.);
     float grain=fract(52.982*fract(dot(uvGrain,vec2(.06711056,.00583715))))-.5;
     float angle=abs(dot(normalize(vViewPosition),normal));
@@ -27,14 +29,24 @@ export function finish(color,kind='paper',opacity=1){
     float shade=mix(1.,.69+.35*sqrt(heightRatio),side);
     float sweep=smoothstep(-1.7,1.5,localP.z*.84-localP.x*.63);
     outgoingLight*=mix(.88,1.13,sweep)*shade*(1.+grain*uGrain)*vColor.b;
-    ${kind==='cast'?`
-      float depth=1.-heightRatio;
-      float bloom=pow(1.-abs(2.*heightRatio-1.),2.);
-      diffuseColor.a=mix(diffuseColor.a,.94,edge)+side*.11*depth;
-      outgoingLight+=diffuse*(.26*bloom+.19*depth)*side;
-      outgoingLight=mix(outgoingLight,diffuse*.69,.28*side);
-      outgoingLight+=vec3(.25,.32,.36)*(edge+.45*heightRatio*heightRatio);
-      outgoingLight+=vec3(.23,.24,.24)*smoothstep(.09,.40,side)*(1.-smoothstep(.57,.97,side));
+    ${kind==='opal'?`
+      // Distance to the next face approximates the light path through the resin.
+      vec3 halfBox=vec3(.635,.32,.575);
+      vec3 ray=normalize(localP-localEye);
+      vec3 exitT=(sign(ray)*halfBox-localP)/(ray+vec3(.00001));
+      float path=max(0.,min(exitT.x,min(exitT.y,exitT.z)));
+      float density=1.-exp(-3.4*path);
+      float milk=smoothstep(.16,1.,heightRatio);
+      vec3 tint=mix(diffuse*vec3(.36,.82,.88),vec3(1.,1.03,1.04),milk*.53);
+      outgoingLight=mix(outgoingLight,tint,.76*density);
+      outgoingLight+=vec3(.28,.32,.34)*(1.-density)+vec3(.44)*edge;
+      diffuseColor.a=.51+.36*density+.11*edge;
+    `:''}
+    ${['steel','silver','mineral'].includes(kind)?`
+      float bounce=smoothstep(.0,.24,heightRatio);
+      float band=exp(-pow(abs(localP.x+.43*localP.z+.18*heightRatio+.13)*2.65,2.));
+      outgoingLight*=mix(1.,.64+.36*bounce,side);
+      outgoingLight+=vec3(.94,.97,1.)*(.022*edge+.032*band*side);
     `:''}
     #include <opaque_fragment>`);
   // Attribute values encode optical depth, surface orientation and occlusion.

@@ -18,19 +18,21 @@ function notebook(){
  return g;
 }
 
-// Abstract the solid wall and projecting slab from F317 on the cast base of F44.
+// Four independent volumes. F293 skyline, F44 acrylic and F307 pale massing.
 function massing(){
- const g=new T.Group(),chalk=finish(0xfffefb,'mineral'),pale=finish(0xe5e3da,'mineral'),
- cast=finish(0x91bfc4,'cast',.54),glass=finish(0x659eac,'cast',.56);
- block(g,'Cast acrylic base',cast,3.21,.193,2.74,0,.003,0,.04).renderOrder=1;
- const y=.196;
- block(g,'Long wall',pale,.48,1.21,1.87,-.862,y,-.13,.016);
- block(g,'Rear volume',chalk,1.51,.63,.68,.175,y,-.682);
- block(g,'Light well',glass,.77,1.03,.68,-.15,y+.63,-.682,.027).renderOrder=2;
- block(g,'Frosted pier',cast,.43,1.21,1.045,.83,y,.209,.022).renderOrder=3;
- block(g,'Cantilever',chalk,2.68,.195,.768,.019,y+1.21,.244,.018);
- block(g,'Court step',chalk,1.11,.16,.86,.026,y,.29,.012);
- block(g,'Low sill',pale,1.11,.085,.284,.026,y,.866,.011);
+ const g=new T.Group();
+ const volumes=[
+  ['Chalk',0xf6f3ee,'mineral',1.07,1.29,1.18,-.785,-.654],
+  ['Steel',0x344b66,'steel',.965,.935,.96,-.847,.69],
+  ['Mist',0x6da1a6,'opal',1.27,.64,1.15,.62,-.65],
+  ['Silver',0xd4d2ce,'silver',1.07,.285,1.13,.66,.805]
+ ];
+ for(const [name,color,kind,w,h,d,x,z] of volumes){
+  const m=finish(color,kind,kind==='opal'?.84:1);
+  const piece=block(g,name,m,w,h,d,x,.002,z,.026);
+  piece.userData.grounded=true;
+  if(kind==='opal')piece.renderOrder=2;
+ }
  return g;
 }
 
