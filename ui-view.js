@@ -5,7 +5,8 @@ let categoryEnterTimer = 0;
 let detailOpener = null;
 
 export function applyViewState({ state, selected, names, cats, statements = [], filter, onFilter, onPreviewOpen }) {
-  document.body.className = state;
+  document.body.classList.remove('home','preview','index');
+  document.body.classList.add(state);
 
   const homeLabels = document.querySelector('#home-labels');
   const footer = document.querySelector('footer');
@@ -219,6 +220,7 @@ export function showInfo(title, text) {
 export function openCase(record){
   const part=['writing','architecture','research'][record.selected];
   const method=document.body.classList.contains('detail-open')?'replaceState':'pushState';
-  history[method]({caseId:record.id},'', '#'+part+'/'+record.id);
+  const returnMode=history.state?.caseId?history.state.returnMode:(document.body.classList.contains('preview')?'preview':'index');
+  history[method]({caseId:record.id,returnMode},'', '#'+part+'/'+record.id);
   showProjectDetail(record);
 }
