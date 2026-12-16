@@ -1,7 +1,7 @@
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const gsap = globalThis.gsap;
 
-function fadeNodes(nodes, { y = 8, duration = 420, stagger = 36 } = {}) {
+function fadeNodes(nodes, { y = 8, duration = 420, stagger = 36, delay = 0 } = {}) {
   if (!nodes.length || reduced || !gsap) return;
   gsap.killTweensOf(nodes);
   gsap.set(nodes, { autoAlpha: 0, y });
@@ -9,14 +9,14 @@ function fadeNodes(nodes, { y = 8, duration = 420, stagger = 36 } = {}) {
     autoAlpha: 1,
     y: 0,
     duration: duration / 1000,
-    stagger: stagger / 1000,
+    delay, stagger: stagger / 1000,
     ease: 'power2.out',
     clearProps: 'transform,opacity,visibility'
   });
 }
 
 function animateHomeLabels() {
-  fadeNodes([...document.querySelectorAll('.object-label')], { y: 7, duration: 460, stagger: 45 });
+  fadeNodes([...document.querySelectorAll('.object-label em')], { y: 7, duration: 460, stagger: 45, delay: document.body.classList.contains('is-transitioning') ? .55 : 0 });
 }
 
 function animateDialog() {

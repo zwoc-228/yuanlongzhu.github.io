@@ -26,7 +26,9 @@ export function applyViewState({ state, selected, names, cats, statements = [], 
       category.hidden = true;
       category.dataset.phase = 'idle';
     } else {
+      category.scrollTop=0;
       category.dataset.phase = 'enter';
+      document.querySelector('#enter span').textContent='View all ('+PROJECT_RECORDS[selected].length+')';
       category.hidden = false;
       categoryEnterTimer = setTimeout(() => { if (!category.hidden) category.dataset.phase = 'ready'; }, 16);
     }
@@ -146,6 +148,13 @@ export function showProjectDetail(record) {
     const figure=document.createElement('figure');const image=document.createElement('img');image.src=item.image;const size=IMAGE_SIZES[item.image];if(size){image.width=size[0];image.height=size[1];}if(size&&size[1]>size[0])figure.className='portrait';image.alt=item.caption;image.loading='lazy';image.decoding='async';const zoom=document.createElement('a');zoom.href=item.image;zoom.target='_blank';zoom.rel='noopener';zoom.setAttribute('aria-label','Open full-resolution image: '+item.caption);zoom.append(image);figure.append(zoom);plates.append(figure);}
   img.alt=title;
 
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    for(const [node,delay] of [[heading,65],[img,130]]){
+      node.getAnimations().forEach(a=>a.cancel());
+      node.animate([{opacity:0,translate:'0 26px'},{opacity:1,translate:'0 0'}],
+        {duration:560,delay,fill:'backwards',easing:'cubic-bezier(.2,.75,.2,1)'});
+    }
+  }
   detailEnterTimer = setTimeout(() => { if (!card.hidden) {card.dataset.phase = 'ready';document.querySelector('#detail-close')?.focus({preventScroll:true});} }, 16);
 }
 
@@ -169,16 +178,7 @@ export function showInfo(title, text) {
 
   body.replaceChildren();
   const heading = document.createElement('h2');
-  document.title=title+' — Yuanlong Zhu';
-  heading.textContent = title;
-  const phrase=document.createElement('span');
-  phrase.textContent=', '+record.subtitle+(/[?.]$/.test(record.subtitle)?'':'.');
-  heading.append(phrase);
-  const next=document.querySelector('#next-work');
-  const group=PROJECT_RECORDS[selected],index=(record.index+1)%group.length;
-  next.textContent=group[index].title+' →';
-  next.setAttribute('aria-label','Next project: '+group[index].title);
-  next.onclick=()=>openCase({...group[index],selected,index});
+  heading.textContent=title;
   const paragraph = document.createElement('p');
   paragraph.textContent = text;
   if(title==='Contact'){

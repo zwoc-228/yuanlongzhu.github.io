@@ -1,9 +1,9 @@
-# Yuanlong Zhu · Portfolio 67
+# Yuanlong Zhu · Portfolio 68
 
 Use Node 22 or later. No package installation is needed.
 
 - npm run dev serves the site at http://localhost:4173/
-- npm run check validates geometry, mobile projections, assets, frame scheduling and the static build.
+- npm run check validates geometry, preview transitions, mobile projections, assets, frame scheduling and the static build.
 - Publish the contents of dist or upload the DEPLOY archive to a static host with index.html at the root. Hash URLs need no rewrites.
 
 Content is in content-data.js. The first image is the cover and the second image opens architectural cases. Each case has a unique section and slug. The image viewer supports arrows, zoom, Escape and touch scrolling. Profile and LinkedIn are in app.js and ui-view.js.
