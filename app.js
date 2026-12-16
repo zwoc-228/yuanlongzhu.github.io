@@ -419,7 +419,6 @@ function settleModels(){
 let lastProject=null;
 function openPreview(record){
   lastProject=record.id;
-  navigate('index',selected,false);
   openCase(record);
 }
 
@@ -447,8 +446,8 @@ function navigate(s, i = selected, push = true) {
   if(state==='preview'){
     const links=[...document.querySelectorAll('#preview-works a')];
     const target=links.find(a=>a.hash.endsWith('/'+lastProject))||links[0];
-    target.focus({preventScroll:true});
-    target.scrollIntoView({block:'nearest'});
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:'nearest'});
     lastProject=null;
   }
   else if(state==='index')$('#sections button[aria-pressed=true]')?.focus({preventScroll:true});
@@ -457,7 +456,7 @@ function navigate(s, i = selected, push = true) {
 function readHash(push = false, immediate = false) {
   const h = location.hash.slice(1).split('/');
   const i = names.findIndex(x => x.toLowerCase() === h[0]);
-  const nextState=i<0?'home':h[1]==='preview'&&document.documentElement.dataset.renderer!=='fallback'?'preview':'index';
+  const nextState=i<0?'home':(h[1]==='preview'||(history.state?.caseId&&history.state?.returnMode==='preview'))&&document.documentElement.dataset.renderer!=='fallback'?'preview':'index';
   const index=PROJECT_RECORDS[i]?.findIndex(r=>r.id===h[1])??-1;
   const open=()=>{if(index>=0)showProjectDetail({...PROJECT_RECORDS[i][index],selected:i,index})};
   const nextSelected = i<0?selected:i;
