@@ -51,6 +51,7 @@ export function applyViewState({ state, selected, names, cats, statements = [], 
 
   if (!filters) return;
   filters.replaceChildren();
+  filters.hidden=cats[selected].length<2;
   const values = state === 'index' ? ['All', ...cats[selected]] : cats[selected];
 
   for (const value of values) {
@@ -80,16 +81,42 @@ export function renderIndex({ state, selected, filter, cats, titles, subs, onOpe
   wrap.dataset.section=['writing','architecture','research'][selected];
   wrap.dataset.phase = 'enter';
 
+  el.scrollTop=0;
+  document.querySelector('#category').scrollTop=0;
+  const stage=document.createElement('button');
+  stage.type='button';stage.className='stage';
+  const list=document.createElement('div');list.className='directory';
+  const rows=[];
+  let active=-1;
+  function select(index){
+    if(index===active)return;
+    active=index;
+    rows.forEach(({button,img},n)=>{
+      button.classList.toggle('current',n===index);
+      img.classList.toggle('current',n===index);
+    });
+    stage.setAttribute('aria-label','Open '+rows[index].record.title);
+  }
   PROJECT_RECORDS[selected].forEach((record,i)=>{
     if(filter!=='All'&&filter!==record.type)return;
-    const button=document.createElement('button');button.type='button';button.className='project-card';
-    const img=document.createElement('img');img.src=record.cover;img.alt=record.title+' — original portfolio image';img.decoding='async';img.loading='lazy';
-    const copy=document.createElement('span');copy.className='item-copy';
-    const title=document.createElement('span');title.className='item-title';title.textContent=record.title;
-    const type=document.createElement('span');type.className='item-type';type.textContent=record.year;
-    copy.append(title,type);button.append(img,copy);
-    button.addEventListener('click',()=>{detailOpener=button;onOpen({...record,selected,index:i});});wrap.append(button);
+    const button=document.createElement('button');
+    button.type='button';button.className='entry';
+    const img=document.createElement('img');
+    const src=selected===2?record.gallery[[2,1,5][i]].image:record.hero;
+    img.src=src;img.alt='';img.decoding='async';
+    const thumb=img.cloneNode();thumb.className='thumb';
+    const title=document.createElement('span');title.textContent=record.title;
+    button.append(thumb,title);
+    const n=rows.length;
+    rows.push({record,button,img});
+    button.onpointerenter=e=>{if(e.pointerType==='mouse')select(n)};
+    button.onfocus=()=>select(n);
+    button.onclick=()=>{select(n);detailOpener=button;onOpen({...record,selected,index:i});};
+    stage.append(img);list.append(button);
   });
+  stage.onclick=()=>rows[active].button.click();
+  select(0);
+  wrap.append(list,stage);
   el.append(wrap);
   setTimeout(() => { if (wrap.isConnected) wrap.dataset.phase = 'ready'; }, 16);
 }
@@ -113,16 +140,20 @@ export function showProjectDetail(record) {
   card.dataset.phase = 'enter';
   card.hidden = false;
   document.body.classList.add('detail-open');
-  img.src = record.cover;
+  const lead=selected===2?gallery[[2,1,5][record.index]].image:record.cover;
+  img.src=lead;
+  document.querySelector('#detail-link').href=lead;
   img.alt = `${title} — project preview`;
   heading.textContent = title;
   kicker.textContent = [location,year].filter(Boolean).join(' · ');
   card.querySelector('.project-credits').open=false;
-  categoryNode.textContent = [location,credit,instructors&&'Instructor: '+instructors].filter(Boolean).join(' · ');
+  categoryNode.textContent = [credit,instructors&&'Instructor: '+instructors].filter(Boolean).join(' · ');
   yearNode.textContent = source;
   text.textContent=summary; text.hidden=!summary;
   const plates=document.querySelector('#project-plates');plates.replaceChildren();
-  for(const item of gallery){const figure=document.createElement('figure');const image=document.createElement('img');image.src=item.image;const size=IMAGE_SIZES[item.image];if(size){image.width=size[0];image.height=size[1];}image.alt=item.caption;image.loading='lazy';image.decoding='async';const caption=document.createElement('figcaption');caption.textContent=String(item.page).padStart(2,'0')+' / '+item.caption;const zoom=document.createElement('a');zoom.href=item.image;zoom.target='_blank';zoom.rel='noopener';zoom.setAttribute('aria-label','Open full-resolution image: '+item.caption);zoom.append(image);figure.append(zoom);plates.append(figure);}
+  for(const item of gallery){
+    if(item.image===lead)continue;
+    const figure=document.createElement('figure');const image=document.createElement('img');image.src=item.image;const size=IMAGE_SIZES[item.image];if(size){image.width=size[0];image.height=size[1];}image.alt=item.caption;image.loading='lazy';image.decoding='async';const zoom=document.createElement('a');zoom.href=item.image;zoom.target='_blank';zoom.rel='noopener';zoom.setAttribute('aria-label','Open full-resolution image: '+item.caption);zoom.append(image);figure.append(zoom);plates.append(figure);}
   img.alt=title+' — original portfolio rendering';
 
   detailEnterTimer = setTimeout(() => { if (!card.hidden) {card.dataset.phase = 'ready';document.querySelector('#detail-close')?.focus({preventScroll:true});} }, 16);
@@ -150,6 +181,9 @@ export function showInfo(title, text) {
   heading.textContent = title;
   const paragraph = document.createElement('p');
   paragraph.textContent = text;
+  if(title==='Contact'){
+    const link=document.createElement('a');link.href='https://'+text;link.textContent='LinkedIn ↗';link.target='_blank';link.rel='noopener';paragraph.replaceChildren(link);
+  }
   body.append(heading, paragraph);
   dialog.showModal();
 }

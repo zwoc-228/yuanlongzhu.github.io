@@ -476,6 +476,7 @@ function handleFilter(nextFilter) {
 }
 function navigate(s, i = selected, push = true) {
   hideProjectDetail();
+  if(s==='preview' && (innerWidth<=760 || document.documentElement.dataset.renderer==='fallback'))s='index';
   state = s; selected = i; filter = 'All';
   if (s !== 'home') {
     hoveredModel = -1;
@@ -524,16 +525,16 @@ function bindUI() {
   $('#brand').onclick = () => navigate('home');
   $('#archive').onclick = () => navigate('index', selected);
   $('#enter').onclick = () => navigate('index');
-  $('#back').onclick = () => navigate(state === 'index' ? 'preview' : 'home');
+  $('#back').onclick = () => navigate(state === 'index' && innerWidth>760 && document.documentElement.dataset.renderer!=='fallback' ? 'preview' : 'home');
   document.querySelectorAll('[data-category]').forEach(b => b.onclick = () => navigate(innerWidth<=760?'index':'preview', +b.dataset.category));
   $('.close').onclick = () => $('#info').close();
   $('#detail-close').onclick = () => { hideProjectDetail(); setTimeout(syncPanelFloorReflection, 190); runtime?.request(FRAME_RENDER); };
   $('#info').addEventListener('click', e => { if (e.target === $('#info')) $('#info').close(); });
-  document.querySelectorAll('[data-dialog]').forEach(b => b.onclick = () => showInfo(b.dataset.dialog === 'about' ? 'Yuanlong Zhu' : 'Contact', b.dataset.dialog === 'about' ? 'Architecture, information, and the circulation of knowledge. Selected academic projects from Columbia University, 2023.' : 'Contact information has not been supplied in this portfolio.'));
+  document.querySelectorAll('[data-dialog]').forEach(b => b.onclick = () => showInfo(b.dataset.dialog === 'about' ? 'Yuanlong Zhu' : 'Contact', b.dataset.dialog === 'about' ? 'Selected work from Columbia GSAPP, 2023.' : 'linkedin.com/in/yuanlongzhu'));
   window.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || $('#info').open) return;
     if (document.body.classList.contains('detail-open')) { hideProjectDetail(); setTimeout(syncPanelFloorReflection, 190); runtime?.request(FRAME_RENDER); return; }
-    navigate(state === 'index' ? 'preview' : 'home');
+    navigate(state === 'index' && innerWidth>760 && document.documentElement.dataset.renderer!=='fallback' ? 'preview' : 'home');
   });
   window.addEventListener('popstate', () => readHash(false));
   window.addEventListener('ui-panel-light', (e) => { panelReflectionHover = e.detail?.active ? 1 : 0; syncPanelFloorReflection(); runtime?.request(FRAME_RENDER | FRAME_REFLECTION); });
@@ -770,7 +771,7 @@ async function init() {
     document.documentElement.dataset.boot = 'ready';
     document.documentElement.dataset.renderer='fallback';
     $('#failure').textContent='Original portfolio images · 3D unavailable on this device';
-    $('#failure').hidden = false;
+    $('#failure').hidden = true;
     if(!runtime)runtime=createFrameRuntime(()=>{});
     if(!liquidHeader)liquidHeader=createLiquidHeader({runtime});
     try { readHash(false); } catch {}
