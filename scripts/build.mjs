@@ -21,8 +21,23 @@ include('index.html');DYNAMIC_ASSETS.forEach(include);
 fs.readdirSync(path.join(root,'assets')).filter(n=>n.includes('LICENSE')).forEach(n=>include('assets/'+n));
 // dist is generated exclusively from the canonical root. Never package its old contents.
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
+// Invalidate the entire module graph together, including nested CSS imports.
+const sourceFiles=[...files].filter(f=>/\.(html|css|js)$/.test(f)).sort();
+const digest=crypto.createHash('sha256');
+for(const f of [...sourceFiles,'scripts/build.mjs'])digest.update(f).update(fs.readFileSync(path.join(root,f)));
+const version=digest.digest('hex').slice(0,12);
+function versionImports(file,bytes){
+ if(!sourceFiles.includes(file)||file.startsWith('assets/'))return bytes;
+ const pattern=file.endsWith('.html')?/(?:src|href)=["']([^"']+\.(?:css|js))(?=["'])/g
+   :file.endsWith('.css')?/@import\s+(?:url\()?['"]([^'"]+\.css)(?=['"])/g
+   :/(?:from|import)\s*['"](\.\.?\/[^'"]+\.js)(?=['"])/g;
+ return Buffer.from(bytes.toString('utf8').replace(pattern,(match,ref)=>{
+   if(!files.has(path.join(path.dirname(file),ref)))throw Error('Unknown module '+ref);
+   return match+'?v='+version;
+ }));
+}
 const hashes={};for(const f of [...files].sort()){
- const bytes=fs.readFileSync(path.join(root,f)),target=path.join(out,f);
+ const bytes=versionImports(f,fs.readFileSync(path.join(root,f))),target=path.join(out,f);
  fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,bytes);
  hashes[f]=crypto.createHash('sha256').update(bytes).digest('hex');
 }
