@@ -1,4 +1,4 @@
-# Yuanlong Zhu · Portfolio 66
+# Yuanlong Zhu · Portfolio 67
 
 Use Node 22 or later. No package installation is needed.
 
@@ -10,4 +10,4 @@ Content is in content-data.js. The first image is the cover and the second image
 
 assets/plates contains individual artworks extracted from the two supplied portfolios. The file prefix F denotes Final_Portfolio-2.pdf and 2 denotes 2024_4.pdf. Remaining digits are PDF object references. plates.js records the exported dimensions. Assets are encoded as WebP at up to 2300 by 2400 pixels.
 
-The home scene uses Three.js with local assets. models.js draws a single folded binding, abstract architectural massing and bent tracing papers. Material references from Final_Portfolio-2.pdf are the F14 foldout, F317 section and F44 cast model base. The F36 plate is mapped beneath the tracing paper. craft.js shades these finishes, and contact-shadows.js follows each footprint. The responsive camera and poses are in camera-rig.js and scene-layout.js. The fallback uses still images. The mobile preview was tested in browser viewports, not on physical devices.
+The home scene uses Three.js with local assets. models.js draws a single folded binding, abstract architectural massing and bent tracing papers. Material references from Final_Portfolio-2.pdf are the F14 foldout, F293 skyline, F307 architectural perspective and F44 cast model. Four freestanding volumes use colors sampled from these plates. The proportions are interpretive. The F36 plate is mapped beneath the tracing paper. craft.js shades these finishes, and contact-shadows.js follows each footprint. The responsive camera and poses are in camera-rig.js and scene-layout.js. The fallback uses still images. The mobile preview was tested in browser viewports, not on physical devices.

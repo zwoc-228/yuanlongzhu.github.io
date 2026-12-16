@@ -7,10 +7,18 @@ import {HOME_TRANSFORMS} from '../scene-layout.js';
 import {fitStudioCamera} from '../camera-rig.js';
 import {headerMetrics} from '../liquid-header.js';
 const models=createModels();
-for(const [i,name,count] of [[0,'Folded cover',1],[1,'Cast acrylic base',1],[2,'Study sheet',4],[2,'Tracing paper',1]]){
+for(const [i,name,count] of [[0,'Folded cover',1],[2,'Study sheet',4],[2,'Tracing paper',1]]){
  assert.equal(models[i].children.filter(o=>o.name===name).length,count);
 }
-assert(models[1].children.filter(o=>o.material.transparent).length>=3);
+const masses=models[1].children;
+assert.equal(masses.length,4);
+assert.equal(new Set(masses.map(m=>m.material.customProgramCacheKey())).size,4);
+assert(masses.some(m=>m.material.transparent));
+const blocks=masses.map(m=>new T.Box3().setFromObject(m));
+for(const [i,b] of blocks.entries()){
+ assert(Math.abs(b.min.y)<.005);
+ assert(!blocks.slice(i+1).some(other=>other.intersectsBox(b)));
+}
 for(const model of models)model.traverse(o=>{
  if(!o.isMesh)return;
  for(const a of Object.values(o.geometry.attributes))assert(a.array.every(Number.isFinite),o.name);
