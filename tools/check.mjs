@@ -46,6 +46,7 @@ console.log('PASS: studio models, finite buffers, sweep continuity, shared heade
 const source=fs.readFileSync('app.js','utf8');
 const lift=source.slice(source.indexOf('function updateLift('),source.indexOf('function pickModel('));
 const advance=new Function('T','models','reduced','hoveredModel',`
+ const aimX=.8,aimY=-.6;
  const FRAME_RENDER=1,FRAME_REFLECTION=2,FRAME_ACTIVE=4;
  const syncContactShadows=()=>{}, markStaticShadowsDirty=()=>{};
  ${lift}
@@ -55,7 +56,11 @@ const advance=new Function('T','models','reduced','hoveredModel',`
 const groups=createModels();
 for(const selected of [0,1,2,-1]){
  assert(advance(T,groups,false,selected));
- groups.forEach((g,i)=>assert.equal(g.position.y,i===selected?.135:0));
+ groups.forEach((g,i)=>{
+   assert.equal(g.children[0].rotation.z,i===selected?.036*.8:0);
+   assert.equal(g.children[0].rotation.x,i===selected?.032*.6:0);
+ });
+ groups.forEach((g,i)=>assert.equal(g.position.y,i===selected?.115:0));
 }
 assert(advance(T,groups,true,1));
 assert(groups.every(g=>g.position.y===0));

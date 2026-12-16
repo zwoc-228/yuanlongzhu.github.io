@@ -218,9 +218,18 @@ function syncPanelFloorReflection() {
 
 function syncContactShadows(){contactShadows?.update();}
 
-function hoverModel(index){
- if(hoveredModel===index)return;
- hoveredModel=index;
+let aimX=0,aimY=0;
+function hoverModel(index,event){
+ let x=0,y=0;
+ if(index>=0&&event&&!reduced){
+   const box=getProjectedScreenBox(homeHeaderBoxes[index]);
+   if(box){
+     x=T.MathUtils.clamp(2*(event.clientX-box.centerX)/box.width,-1,1);
+     y=T.MathUtils.clamp(2*(event.clientY-box.minY)/box.height-1,-1,1);
+   }
+ }
+ if(index===hoveredModel&&x===aimX&&y===aimY)return;
+ hoveredModel=index;aimX=x;aimY=y;
  if(renderer)renderer.domElement.style.cursor=index<0?'':'pointer';
  if(!reduced)runtime?.request(FRAME_ACTIVE);
 }
@@ -228,13 +237,24 @@ function hoverModel(index){
 function updateLift(dt){
  let moved=false,active=false;
  for(const [index,m] of models.entries()){
-   const goal=!reduced && index===hoveredModel ? .135 : 0;
-   const y=m.position.y;
-   if(y===goal)continue;
-   const next=T.MathUtils.damp(y,goal,goal>y?18:15,dt);
-   m.position.y=Math.abs(goal-next)<.0008?goal:next;
-   moved=true;
-   if(m.position.y!==goal)active=true;
+   const over=!reduced&&index===hoveredModel;
+   const tilt=m.children[0].rotation;
+   const velocity=m.userData.velocity??=[0,0,0];
+   // Exact critically damped response preserves velocity on pointer reversal.
+   function follow(obj,key,j,target,rate){
+     const d=obj[key]-target,v=velocity[j];
+     if(!d&&!v)return;
+     const c=v+rate*d,decay=Math.exp(-rate*dt);
+     const next=(d+c*dt)*decay;
+     velocity[j]=(v-rate*c*dt)*decay;
+     if(Math.abs(next)<.00012&&Math.abs(velocity[j])<.002){
+       obj[key]=target;velocity[j]=0;
+     }else{obj[key]=target+next;active=true}
+     moved=true;
+   }
+   follow(m.position,'y',0,over?.115:0,over?19:15);
+   follow(tilt,'x',1,over?-.032*aimY:0,over?17:21);
+   follow(tilt,'z',2,over?.036*aimX:0,over?17:21);
  }
  if(!moved)return 0;
  syncContactShadows();
@@ -259,59 +279,79 @@ function pickModel(e){
  return best;
 }
 
-function getTargets() {
-  const mobile = innerWidth<=760;
-  return models.map((m, i) => {
-    if (state === 'home') return { x: home[i].x, z: home[i].z, y: 0, s: home[i].s, r: home[i].r };
-    if (state === 'preview' && i === selected) return { x: mobile ? 0 : 2.77, z: mobile ? 5.85 : .36, y: 0, s: mobile ? Math.min(1.8,innerWidth/innerHeight*3.58) : (i===1?1.52:1.68), r: home[i].r };
-    return { ...home[i], x: (i < selected ? -1 : 1)*(mobile?18:15), y:0 };
-  });
+function getTargets(){
+ const mobile=innerWidth<=760;
+ return models.map((m,i)=>{
+   if(state==='preview'&&i===selected){
+     return {x:mobile?0:2.82,z:mobile?3.1:.28,y:0,
+       s:mobile?Math.min(1.52,Math.max(1.16,innerWidth/innerHeight*3.05)):(i===1?1.55:1.54),
+       r:home[i].r+[-.19,.20,.17][i],alpha:1};
+   }
+   return {...home[i],y:0,alpha:state==='home'?1:0};
+ });
 }
 
-function startTransition() {
-  if (!models.length) return;
-  // Remove stale planar content before the first moved frame. Together with per-frame reflection
-  // updates below, this prevents the old HOME architecture silhouette from hanging on the desk.
-  floorReflection?.clear?.();
-  document.documentElement.dataset.sceneReady = 'false';
-  document.body.classList.add('is-transitioning');
-  transition = {
-    elapsed: 0,
-    started:null, duration: reduced ? 1 : state === 'index' ? 460 : 780,
-    from: models.map(m => ({ x: m.position.x, y: m.position.y, z: m.position.z, s: m.scale.x, r: m.rotation.y })),
-    to: getTargets(),
-  };
-  runtime?.request(FRAME_RENDER | FRAME_ACTIVE);
+function setPresence(root,alpha){
+ root.visible=alpha>0;
+ if((root.userData.presence??1)===alpha)return;
+ root.userData.presence=alpha;
+ root.children[0].traverse(node=>{
+   if(!node.isMesh)return;
+   const mat=node.material;
+   const base=node.userData.rest??={opacity:mat.opacity,transparent:mat.transparent,shadow:node.castShadow};
+   mat.opacity=base.opacity*alpha;
+   mat.transparent=base.transparent||alpha<1;
+   node.castShadow=base.shadow&&alpha>.5;
+ });
 }
 
-function updateTransition(dt) {
-  if (!transition) return 0;
-  const now=performance.now();
-  transition.started??=now;
-  transition.elapsed = reduced?1:now-transition.started;
-  const t = Math.min(1, transition.elapsed / transition.duration);
-  const entering=state==='preview';
-  if(entering)document.body.style.setProperty('--reveal',smooth(T.MathUtils.clamp((t-.28)/.72,0,1)));
+function startTransition(){
+ if(!models.length)return;
+ floorReflection?.clear?.();
+ document.documentElement.dataset.sceneReady='false';
+ document.body.classList.add('is-transitioning');
+ transition={started:null,duration:reduced?1:state==='index'?300:720,
+   from:models.map(m=>{
+     const tilt=m.children[0].rotation;
+     m.userData.velocity=[0,0,0];
+     return {x:m.position.x,y:m.position.y,z:m.position.z,s:m.scale.x,r:m.rotation.y,
+       pitch:tilt.x,roll:tilt.z,alpha:m.userData.presence??1};
+   }),to:getTargets()};
+ runtime?.request(FRAME_RENDER|FRAME_ACTIVE);
+}
 
-  models.forEach((m, i) => {
-    const lead=entering ? i!==selected : i===selected;
-    const k=state==='index'?smooth(t):smooth(T.MathUtils.clamp((t-(lead?0:.27))/(lead?.65:.73),0,1));
-    const a = transition.from[i], b = transition.to[i];
-    m.position.set(T.MathUtils.lerp(a.x, b.x, k), T.MathUtils.lerp(a.y, b.y, k), T.MathUtils.lerp(a.z, b.z, k));
-    m.scale.setScalar(T.MathUtils.lerp(a.s, b.s, k));
-    m.rotation.y = T.MathUtils.lerp(a.r, b.r, k);
-  });
-
-  syncContactShadows();
-  const finalFrame = t >= 1;
-  // All spatial passes use this frame’s transforms; never stagger moving shadows.
-  markStaticShadowsDirty();
-  if (finalFrame) {
-    transition = null;
-      document.documentElement.dataset.sceneReady = 'true';
-    document.body.classList.remove('is-transitioning');
-  }
-  return FRAME_RENDER | FRAME_REFLECTION | (!finalFrame ? FRAME_ACTIVE : 0);
+function updateTransition(dt){
+ if(!transition)return 0;
+ const now=performance.now();
+ transition.started??=now;
+ const t=reduced?1:Math.min(1,(now-transition.started)/transition.duration);
+ const phase=(start,end)=>smooth(T.MathUtils.clamp((t-start)/(end-start),0,1));
+ const entering=state==='preview';
+ if(entering)document.body.style.setProperty('--reveal',phase(.32,.90));
+ if(state==='home')document.body.style.setProperty('--labels',phase(.62,1));
+ models.forEach((m,i)=>{
+   const a=transition.from[i],b=transition.to[i];
+   const focus=i===selected&&state!=='index';
+   const fade=a.alpha===0&&transition.from.every(p=>p.alpha===0)?phase(0,.55):state==='index'?phase(0,1):entering?phase(0,.32):phase(.61,1);
+   const k=a.alpha===0?1:focus?phase(0,1):fade;
+   const mix=T.MathUtils.lerp;
+   const arc=focus&&a.alpha===1?4*k*(1-k):0;
+   m.position.set(mix(a.x,b.x,k),mix(a.y,b.y,k)+arc*.22,mix(a.z,b.z,k)-arc*.42);
+   m.scale.setScalar(mix(a.s,b.s,k));
+   m.rotation.y=mix(a.r,b.r,k);
+   const tilt=m.children[0].rotation;
+   tilt.x=a.pitch*(1-phase(0,.65))-.046*arc;
+   tilt.z=a.roll*(1-phase(0,.65));
+   setPresence(m,mix(a.alpha,b.alpha,focus?phase(0,.55):fade));
+ });
+ syncContactShadows();
+ markStaticShadowsDirty();
+ if(t>=1){
+   transition=null;
+   document.documentElement.dataset.sceneReady='true';
+   document.body.classList.remove('is-transitioning');
+ }
+ return FRAME_RENDER|FRAME_REFLECTION|(t<1?FRAME_ACTIVE:0);
 }
 
 function updateScene(dt, now) {
@@ -372,20 +412,28 @@ function handleFilter(nextFilter) {
 }
 function settleModels(){
   getTargets().forEach((t,i)=>{
-    const m=models[i];m.position.set(t.x,t.y,t.z);m.rotation.y=t.r;m.scale.setScalar(t.s);
+    const m=models[i];m.position.set(t.x,t.y,t.z);m.rotation.y=t.r;m.scale.setScalar(t.s);setPresence(m,t.alpha);
   });
   syncContactShadows();
 }
+let lastProject=null;
+function openPreview(record){
+  lastProject=record.id;
+  navigate('index',selected,false);
+  openCase(record);
+}
+
 function navigate(s, i = selected, push = true) {
   const previous=state;
   if(s===state && i===selected && !document.body.classList.contains('detail-open'))return;
   hideProjectDetail();
   if(s==='preview' && document.documentElement.dataset.renderer==='fallback')s='index';
   document.body.style.setProperty('--reveal',s==='preview'&&!reduced&&models.length?0:1);
+  document.body.style.setProperty('--labels',s==='home'&&!reduced&&models.length?0:1);
   hoverModel(-1);
   state = s; selected = i; filter = 'All';
   if(renderer)renderer.domElement.style.cursor='';
-  applyViewState({ state, selected, names, cats, statements, filter, onFilter: handleFilter });
+  applyViewState({ state, selected, names, cats, statements, filter, onFilter: handleFilter, onPreviewOpen: openPreview });
   drawIndex();
   setTimeout(syncPanelFloorReflection, 16);
   if (push) history.pushState({ state, selected }, '', state === 'home' ? '#home' : '#' + names[i].toLowerCase() + '/' + state);
@@ -395,7 +443,14 @@ function navigate(s, i = selected, push = true) {
     }
     startTransition();
   }
-  if(state==='preview')$('#enter').focus({preventScroll:true});
+  if(state==='home')lastProject=null;
+  if(state==='preview'){
+    const links=[...document.querySelectorAll('#preview-works a')];
+    const target=links.find(a=>a.hash.endsWith('/'+lastProject))||links[0];
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'nearest'});
+    lastProject=null;
+  }
   else if(state==='index')$('#sections button[aria-pressed=true]')?.focus({preventScroll:true});
   else if(previous==='preview')document.querySelectorAll('[data-category]')[i]?.focus({preventScroll:true});
 }
@@ -422,14 +477,14 @@ function readHash(push = false, immediate = false) {
   state = nextState;
   selected = nextSelected;
   filter = 'All';
-  applyViewState({ state, selected, names, cats, statements, filter, onFilter: handleFilter });
+  applyViewState({ state, selected, names, cats, statements, filter, onFilter: handleFilter, onPreviewOpen: openPreview });
   drawIndex();
   open();
   const targets = getTargets();
   models.forEach((m, index) => {
     const t = targets[index];
     m.position.set(t.x, t.y, t.z);
-    m.scale.setScalar(t.s);
+    m.scale.setScalar(t.s);setPresence(m,t.alpha);
     m.rotation.y = t.r;
   });
   document.body.classList.remove('is-transitioning');
@@ -458,7 +513,7 @@ function bindUI() {
   };
   document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>navigate('index',+b.dataset.section));
   $('#enter').onclick = () => navigate('index');
-  $('#back').onclick = () => navigate('home');
+
   document.querySelectorAll('[data-category]').forEach(b => b.onclick = () => navigate('preview', +b.dataset.category));
   $('.close').onclick = () => $('#info').close();
   function exitCase(){
@@ -483,7 +538,7 @@ function bindSceneInput() {
   canvas.addEventListener('pointermove',e=>{
     if(transition||state==='index'||e.pointerType==='touch'||!pointerHover.matches)return;
     const index=pickModel(e);
-    if(state==='home')hoverModel(index);
+    if(state==='home')hoverModel(index,e);
     else canvas.style.cursor=index<0?'':'pointer';
   },{passive:true});
   const leave=()=>{hoverModel(-1);canvas.style.cursor='';};

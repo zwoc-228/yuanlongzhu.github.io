@@ -39,10 +39,12 @@ export function createContactShadows(roots,reflection){
  return {meshes,update(){
   roots.forEach((root,i)=>{
    const mesh=meshes[i],l=layouts[i],lift=Math.max(0,root.position.y);
+   const presence=root.userData.presence??1;
+   mesh.material.uniforms.opacity.value=presence*(i===1?.51:i===2?.35:.49);
    mesh.position.y=(-.013-root.position.y)/root.scale.y;
    mesh.material.uniforms.lift.value=Math.min(1,lift/.24);
    root.updateMatrixWorld(true);center.set(l.x,0,l.z).applyMatrix4(root.matrixWorld);
-   reflection?.setObjectFootprint(i,center.x,center.z,l.width*root.scale.x*.50,l.depth*root.scale.z*.50,Math.max(0,1-lift*1.75));
+   reflection?.setObjectFootprint(i,center.x,center.z,l.width*root.scale.x*.50,l.depth*root.scale.z*.50,presence*Math.max(0,1-lift*1.75));
   });
  },dispose(){meshes.forEach(m=>{m.removeFromParent();m.geometry.dispose();m.material.dispose();});}};
 }

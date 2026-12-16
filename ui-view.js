@@ -4,7 +4,7 @@ let detailEnterTimer = 0;
 let categoryEnterTimer = 0;
 let detailOpener = null;
 
-export function applyViewState({ state, selected, names, cats, statements = [], filter, onFilter }) {
+export function applyViewState({ state, selected, names, cats, statements = [], filter, onFilter, onPreviewOpen }) {
   document.body.className = state;
 
   const homeLabels = document.querySelector('#home-labels');
@@ -21,6 +21,7 @@ export function applyViewState({ state, selected, names, cats, statements = [], 
   if (footer) footer.inert = state !== 'home';
 
   if (category) {
+    category.inert=false;
     clearTimeout(categoryEnterTimer);
     if (state === 'home') {
       category.hidden = true;
@@ -28,7 +29,7 @@ export function applyViewState({ state, selected, names, cats, statements = [], 
     } else {
       category.scrollTop=0;
       category.dataset.phase = 'enter';
-      document.querySelector('#enter span').textContent='View all ('+PROJECT_RECORDS[selected].length+')';
+
       category.hidden = false;
       categoryEnterTimer = setTimeout(() => { if (!category.hidden) category.dataset.phase = 'ready'; }, 16);
     }
@@ -53,6 +54,26 @@ export function applyViewState({ state, selected, names, cats, statements = [], 
     node.classList.toggle('active', state !== 'home' && Number(node.dataset.roleIndex) === roleMap[selected]);
   });
 
+  const works=document.querySelector('#preview-works');
+  works.replaceChildren();
+  if(state==='preview'){
+    PROJECT_RECORDS[selected].forEach((record,index)=>{
+      const link=document.createElement('a');
+      link.href='#'+names[selected].toLowerCase()+'/'+record.id;
+      const image=new Image();
+      image.alt='';
+      image.src=record.cover;
+      const label=document.createElement('span');
+      label.textContent=record.title;
+      link.append(image,label);
+      link.onclick=e=>{
+        if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+        e.preventDefault();
+        onPreviewOpen({...record,selected,index});
+      };
+      works.append(link);
+    });
+  }
   if (!filters) return;
   filters.replaceChildren();
   filters.hidden=cats[selected].length<2;
@@ -117,12 +138,15 @@ export function showProjectDetail(record) {
   clearTimeout(detailExitTimer);
   clearTimeout(detailEnterTimer);
   card.dataset.section=['writing','architecture','research'][selected];
+  document.querySelector('#category').inert=true;
   card.inert = false;
   card.dataset.phase = 'enter';
   card.hidden = false;
   card.scrollTop=0;
   document.body.classList.add('detail-open');
   const lead=selected===1?record.hero:record.cover;
+  const size=IMAGE_SIZES[lead];
+  if(size)[img.width,img.height]=size;
   img.src=lead;
   document.querySelector('#detail-link').href=lead;
   img.alt = `${title} — project preview`;
@@ -151,8 +175,8 @@ export function showProjectDetail(record) {
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
     for(const [node,delay] of [[heading,65],[img,130]]){
       node.getAnimations().forEach(a=>a.cancel());
-      node.animate([{opacity:0,translate:'0 26px'},{opacity:1,translate:'0 0'}],
-        {duration:560,delay,fill:'backwards',easing:'cubic-bezier(.2,.75,.2,1)'});
+      node.animate([{opacity:0},{opacity:1}],
+        {duration:280,delay,fill:'backwards',easing:'cubic-bezier(.2,.75,.2,1)'});
     }
   }
   detailEnterTimer = setTimeout(() => { if (!card.hidden) {card.dataset.phase = 'ready';document.querySelector('#detail-close')?.focus({preventScroll:true});} }, 16);
@@ -163,6 +187,7 @@ export function hideProjectDetail() {
   if (!card || card.hidden) return;
   clearTimeout(detailEnterTimer);
   clearTimeout(detailExitTimer);
+  document.querySelector('#category').inert=false;
   card.inert = true;
   document.title=document.querySelector('#category-title').textContent+' — Yuanlong Zhu';
   card.dataset.phase = 'exit';

@@ -21,16 +21,17 @@ const run=new Function('T','models','home','selected','innerWidth','innerHeight'
    if(stage==='preview'){
      assert(target[selected].s>home[selected].s);
      assert(innerWidth<=760?target[selected].x===0:target[selected].x>0);
-     target.forEach((p,i)=>{if(i!==selected)assert(Math.abs(p.x)>10)});
+     target.forEach((p,i)=>{if(i!==selected)assert(p.x===home[i].x && p.alpha===0)});
    }
    startTransition();updateTransition(.016);
    if(!reduced){
      assert(transition);
-     now+=390;updateTransition(.016);
+     now+=230;updateTransition(.016);
      assert(transition);
-     now+=500;updateTransition(.016);
+     now+=550;updateTransition(.016);
    }
    assert.equal(transition,null);
+   models.forEach((m,i)=>assert.equal(m.visible,!!target[i].alpha));
    models.forEach((m,i)=>assert(Math.abs(m.position.x-target[i].x)<1e-6 && Math.abs(m.scale.x-target[i].s)<1e-6));
  }
 `);

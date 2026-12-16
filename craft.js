@@ -40,7 +40,7 @@ export function finish(color,kind='paper',opacity=1){
       vec3 tint=mix(diffuse*vec3(.36,.82,.88),vec3(1.,1.03,1.04),milk*.53);
       outgoingLight=mix(outgoingLight,tint,.76*density);
       outgoingLight+=vec3(.28,.32,.34)*(1.-density)+vec3(.44)*edge;
-      diffuseColor.a=.51+.36*density+.11*edge;
+      diffuseColor.a=(.51+.36*density+.11*edge)*opacity/.84;
     `:''}
     ${['steel','silver','mineral'].includes(kind)?`
       float bounce=smoothstep(.0,.24,heightRatio);
