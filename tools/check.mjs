@@ -7,9 +7,10 @@ import {HOME_TRANSFORMS} from '../scene-layout.js';
 import {fitStudioCamera} from '../camera-rig.js';
 import {headerMetrics} from '../liquid-header.js';
 const models=createModels();
-for(const [i,name,count] of [[0,'Folded cover',1],[2,'Study sheet',4],[2,'Tracing paper',1]]){
+for(const [i,name,count] of [[0,'Cover',1],[0,'Pages',1],[2,'Sheet',2]]){
  assert.equal(models[i].children.filter(o=>o.name===name).length,count);
 }
+assert.deepEqual(models.map(m=>m.children.length),[2,4,2]);
 const masses=models[1].children;
 assert.equal(masses.length,4);
 assert.equal(new Set(masses.map(m=>m.material.customProgramCacheKey())).size,4);
@@ -42,3 +43,20 @@ for(const [w,h] of [[390,844],[768,1024],[1024,768],[1440,900],[1920,1080]]){
  console.log(`${w}x${h}: objects fit; cove starts at ${Math.round((1-transition.y)*h/2)}px`);
 }
 console.log('PASS: studio models, finite buffers, sweep continuity, shared header alignment.');
+const source=fs.readFileSync('app.js','utf8');
+const lift=source.slice(source.indexOf('function updateLift('),source.indexOf('function pickModel('));
+const advance=new Function('T','models','reduced','hoveredModel',`
+ const FRAME_RENDER=1,FRAME_REFLECTION=2,FRAME_ACTIVE=4;
+ const syncContactShadows=()=>{}, markStaticShadowsDirty=()=>{};
+ ${lift}
+ for(let i=0;i<80;i++)if(!updateLift(1/60))return true;
+ return false;
+`);
+const groups=createModels();
+for(const selected of [0,1,2,-1]){
+ assert(advance(T,groups,false,selected));
+ groups.forEach((g,i)=>assert.equal(g.position.y,i===selected?.135:0));
+}
+assert(advance(T,groups,true,1));
+assert(groups.every(g=>g.position.y===0));
+console.log('PASS: hover lift, return to rest, reduced motion and idle.');

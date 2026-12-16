@@ -3,30 +3,60 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
+
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check and build current source
+        run: npm run check
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          name: github-pages
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Check and build current source
-        run: npm run check
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: dist
+      - uses: actions/configure-pages@v6
+      - name: Wait for the Pages archive from this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for delay in 2 4 8 12 18 24; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+              --jq '.artifacts[] | select(.name == "github-pages" and .expired == false and .size_in_bytes > 0) | .id' \
+              | grep -Eq '^[0-9]+$'; then
+              exit 0
+            fi
+            sleep "$delay"
+          done
+          echo "::error::No usable github-pages archive visible for run $GITHUB_RUN_ID"
+          exit 1
       - name: Deploy
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages

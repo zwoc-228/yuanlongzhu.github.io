@@ -6,7 +6,7 @@ import {RoundedBoxGeometry} from './assets/RoundedBoxGeometry.js';
 export function finish(color,kind='paper',opacity=1){
  const [roughness,coat,grain]={
   paper:[.86,.01,.094],board:[.65,.045,.105],mineral:[.59,.06,.082],
-  vellum:[.54,.12,.048],steel:[.315,.24,.031],silver:[.41,.09,.043],opal:[.22,.61,.016],satin:[.38,.26,.038]
+  steel:[.315,.24,.031],silver:[.41,.09,.043],opal:[.22,.61,.016]
  }[kind];
  const translucent=opacity<1;
  const m=new T.MeshPhysicalMaterial({color,roughness,clearcoat:coat,clearcoatRoughness:roughness*.76,
@@ -55,16 +55,16 @@ export function finish(color,kind='paper',opacity=1){
  m.vertexColors=true;
  return m;
 }
-export function surface(parent,name,g,m,x,y,z,occlusion=()=>1){
+export function surface(parent,name,g,m,x,y,z){
  g.computeBoundingBox();
  const {position:p,normal:n}=g.attributes,b=g.boundingBox;
  const colors=[];
- for(let i=0;i<p.count;i++)colors.push((p.getY(i)-b.min.y)/Math.max(.0001,b.max.y-b.min.y),Math.abs(n.getY(i)),occlusion(p.getX(i),p.getZ(i)));
+ for(let i=0;i<p.count;i++)colors.push((p.getY(i)-b.min.y)/Math.max(.0001,b.max.y-b.min.y),Math.abs(n.getY(i)),1);
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
  const mesh=new T.Mesh(g,m);mesh.position.set(x,y,z);mesh.name=name;
  mesh.castShadow=!m.transparent;mesh.receiveShadow=true;parent.add(mesh);
  return mesh;
 }
-export function block(parent,name,m,w,h,d,x,bottom,z,r=.018,ao){
- return surface(parent,name,new RoundedBoxGeometry(w,h,d,4,r),m,x,bottom+h/2,z,ao);
+export function block(parent,name,m,w,h,d,x,bottom,z,r=.018){
+ return surface(parent,name,new RoundedBoxGeometry(w,h,d,4,r),m,x,bottom+h/2,z);
 }

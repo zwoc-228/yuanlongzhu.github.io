@@ -1,6 +1,5 @@
 import './viewer.js';
 
-import {createStudioRelays} from './studio-relays.js';
 import {DESK_NORMAL} from './runtime-assets.js';
 import { fitStudioCamera } from './camera-rig.js';
 import * as T from './assets/three.module.js';
@@ -17,7 +16,6 @@ import { openCase, applyViewState, syncFilterButtons, renderIndex, showProjectDe
 import { createLiquidHeader } from './liquid-header.js';
 import { createLiquidPanels } from './liquid-panels.js';
 import { initUIMotion } from './ui-motion.js';
-import { initSurfaceLightInteraction } from './ui-surface.js';
 import { createFrameRuntime, FRAME_ACTIVE, FRAME_RENDER, FRAME_REFLECTION } from './frame-runtime.js';
 
 const $ = (s) => document.querySelector(s);
@@ -29,38 +27,20 @@ let state = 'home';
 let selected = 1;
 let filter = 'All';
 let renderer, scene, camera, floorReflection, runtime, uiReflectionProxies;
-let liquidHeader, liquidPanels, ground, hemisphereLight, fillLight, studioRelays;
+let liquidHeader, liquidPanels, ground, hemisphereLight, fillLight;
 let studioHour = 12, studioTimeAuto = true, studioTimezone = 'local', studioClockTimer = 0, studioTimeCommitTimer = 0;
-let models = [], home = [], hoverProfiles = [], homeHitBoxes = [], homeHeaderBoxes = [], contactShadows = null;
+let models = [], home = [], homeHitBoxes = [], homeHeaderBoxes = [], contactShadows = null;
 let keyLight, keyCompanionLight;
-let flashlight, flashlightTarget, beamHalo, beamParticles;
 let transition = null;
 let resizePending = false, resizeDeadline = 0;
 
 const raycaster = new T.Raycaster();
 const pointer = new T.Vector2();
-const floorPlane = new T.Plane(new T.Vector3(0, 1, 0), .016);
-const glowHit = new T.Vector3();
 const hitPoint = new T.Vector3();
-const glowCurrent = new T.Vector3();
-const glowTarget = new T.Vector3();
-const beamDir = new T.Vector3();
-const beamMid = new T.Vector3();
-const beamUp = new T.Vector3(0, -1, 0);
-const beamAcross = new T.Vector3();
-const beamFacing = new T.Vector3();
-const beamAxis = new T.Vector3();
-const beamBasis = new T.Matrix4();
-const spotOrigin = new T.Vector3();
-let pointerDirty = false, pointerClientX = 0, pointerClientY = 0;
-let glowCurrentStrength = 0, glowTargetStrength = 0, hoveredModel = -1;
-let spotAngleCurrent = T.MathUtils.degToRad(4.2), spotAngleTarget = T.MathUtils.degToRad(4.2), spotIntensityTarget = 0;
-let particleTime = 0;
-let panelReflectionHover = 0, wasLiftMoving = false;
-
+let hoveredModel=-1;
+const pointerHover=matchMedia('(any-hover:hover) and (any-pointer:fine)');
 function drawFrame({ reflection = false } = {}) {
   if (!renderer || !scene || !camera || (state==='index'&&!transition)) return;
-  if(studioRelays)studioRelays.group.visible=false;
   scene.updateMatrixWorld(true);
   if (reflection) floorReflection?.update(camera);
   renderer.setRenderTarget(null);
@@ -124,11 +104,6 @@ function applyStudioTime(nextHour,{refreshShadow=true}={}){
     hemisphereLight.groundColor.set(daylight?0x969590:0x878d98);
     hemisphereLight.intensity=daylight?.28:.24;
   }
-  const beamColor=daylight?0xfff3dc:0xd8e5ff;
-  flashlight?.color.set(beamColor);
-  beamHalo?.material?.uniforms?.uColor?.value.set(beamColor);
-  beamParticles?.material?.uniforms?.uColor?.value.set(beamColor);
-
   document.documentElement.style.setProperty('--studio-edge',daylight?'rgba(255,255,255,.82)':'rgba(225,232,246,.68)');
   const range=$('#studio-time-range'),readout=$('#studio-time-readout'),short=$('#studio-time-short'),icon=document.querySelector('.time-icon');
   if(range&&!range.matches(':active')) range.value=String(studioHour);
@@ -237,116 +212,51 @@ function syncPanelFloorReflection() {
   // DOM cards now receive reflection through real 3D proxy geometry in the mirror pass.
   // This removes the previous screen-space smear whose direction/length could not obey
   // the floor plane, camera perspective or card height.
-  const categoryRect=null;
-  const index=document.querySelector('#index-content'),indexRect=state==='index'?visibleUIRect(index):null;
-  const cardRects=false?[...index.querySelectorAll('.project-card')].map(el=>visibleUIRect(el,indexRect)).filter(Boolean).slice(0,4):[];
-  const detailRect=null;
-
-  uiReflectionProxies?.sync({
-    category: categoryRect,
-    cards: cardRects,
-    detail: detailRect,
-    info: visibleUIRect(document.querySelector('#info')),
-    hover: panelReflectionHover
-  });
+  uiReflectionProxies?.sync({category:null,cards:[],detail:null,info:visibleUIRect($('#info')),hover:0});
   if (state === 'home') floorReflection.clearPanelReflections?.();
 }
 
-function resetTransientLighting() {
-  glowCurrent.set(0,0,0); glowTarget.set(0,0,0);
-  glowCurrentStrength = 0; glowTargetStrength = 0; hoveredModel = -1;
-  spotIntensityTarget = 0; spotAngleTarget = spotAngleCurrent = T.MathUtils.degToRad(4.2);
-  if (flashlight) { flashlight.intensity = 0; flashlight.visible = false; }
-  if (beamHalo) { beamHalo.visible = false; if (beamHalo.material?.uniforms?.uOpacity) beamHalo.material.uniforms.uOpacity.value = 0; }
-  if (beamParticles) { beamParticles.visible = false; if (beamParticles.material?.uniforms?.uOpacity) beamParticles.material.uniforms.uOpacity.value = 0; }
-  floorReflection?.setGlow(0,0,0);
+function syncContactShadows(){contactShadows?.update();}
+
+function hoverModel(index){
+ if(hoveredModel===index)return;
+ hoveredModel=index;
+ if(renderer)renderer.domElement.style.cursor=index<0?'':'pointer';
+ if(!reduced)runtime?.request(FRAME_ACTIVE);
 }
 
-function syncContactShadows() { contactShadows?.update(); }
-
-
-function updateBeam() {
-  if (!flashlight || !flashlightTarget) return;
-  const hover = hoveredModel >= 0 && state === 'home';
-  spotAngleCurrent = T.MathUtils.lerp(spotAngleCurrent, spotAngleTarget, reduced ? 1 : .12);
-  // Keep the source in the center of the virtual studio. Only its aim follows
-  // the pointer, so the light reads as one real lamp rather than a moving decal.
-  spotOrigin.set(0, 9.4, 2.8);
-  flashlight.position.lerp(spotOrigin, reduced ? 1 : .18);
-  flashlightTarget.position.copy(glowCurrent);
-  flashlight.angle = spotAngleCurrent;
-  flashlight.intensity = T.MathUtils.lerp(flashlight.intensity, spotIntensityTarget * glowCurrentStrength, reduced ? 1 : .12);
-  flashlight.visible = flashlight.intensity > .02;
-
-  beamDir.subVectors(glowCurrent, flashlight.position);
-  const dist = Math.max(.01, beamDir.length());
-  beamDir.normalize();
-  beamMid.copy(flashlight.position).addScaledVector(beamDir, dist * .5);
-  const radius = Math.tan(spotAngleCurrent) * dist;
-
-  if (beamHalo) {
-    beamHalo.position.copy(beamMid);
-    // Keep the fog sheet facing the camera around the actual lamp-to-target axis.
-    beamAxis.copy(beamDir).multiplyScalar(-1);
-    beamFacing.subVectors(camera.position,beamMid).normalize();
-    beamAcross.crossVectors(beamAxis,beamFacing);
-    if(beamAcross.lengthSq()<1e-5)beamAcross.set(1,0,0);else beamAcross.normalize();
-    beamFacing.crossVectors(beamAcross,beamAxis).normalize();
-    beamBasis.makeBasis(beamAcross,beamAxis,beamFacing);
-    beamHalo.quaternion.setFromRotationMatrix(beamBasis);
-    beamHalo.scale.set(radius * 1.18,dist,1);
-    const haloTarget=hover?glowCurrentStrength*(lowPower?.045:.065):0;
-    beamHalo.material.uniforms.uOpacity.value = T.MathUtils.lerp(beamHalo.material.uniforms.uOpacity.value, haloTarget, .16);
-    beamHalo.material.uniforms.uTime.value = particleTime;
-    beamHalo.visible = hover && beamHalo.material.uniforms.uOpacity.value > .002;
-  }
-  if (beamParticles) {
-    beamParticles.position.copy(beamMid);
-    beamParticles.quaternion.copy(beamHalo.quaternion);
-    beamParticles.scale.set(radius * .82, dist, radius * .82);
-    const dustTarget = hover ? glowCurrentStrength * (lowPower ? .045 : .065) : 0;
-    beamParticles.material.uniforms.uOpacity.value = T.MathUtils.lerp(beamParticles.material.uniforms.uOpacity.value, dustTarget, .16);
-    beamParticles.material.uniforms.uTime.value = particleTime;
-    beamParticles.visible = hover && beamParticles.material.uniforms.uOpacity.value > .003;
-  }
+function updateLift(dt){
+ let moved=false,active=false;
+ for(const [index,m] of models.entries()){
+   const goal=!reduced && index===hoveredModel ? .135 : 0;
+   const y=m.position.y;
+   if(y===goal)continue;
+   const next=T.MathUtils.damp(y,goal,goal>y?18:15,dt);
+   m.position.y=Math.abs(goal-next)<.0008?goal:next;
+   moved=true;
+   if(m.position.y!==goal)active=true;
+ }
+ if(!moved)return 0;
+ syncContactShadows();
+ markStaticShadowsDirty();
+ return FRAME_RENDER|FRAME_REFLECTION|(active?FRAME_ACTIVE:0);
 }
 
-function resolvePointer() {
-  if (!pointerDirty || state !== 'home' || !camera) return;
-  pointerDirty = false;
-  pointer.set(pointerClientX / innerWidth * 2 - 1, -pointerClientY / innerHeight * 2 + 1);
-  raycaster.setFromCamera(pointer, camera);
-
-  // Use three coarse interaction volumes instead of triangle raycasts through every visible mesh.
-  // The visual scene stays identical; only hit testing is simplified.
-  let bestIndex = -1, bestDistance = Infinity;
-  for (let i = 0; i < homeHitBoxes.length; i++) {
-    const box = homeHitBoxes[i];
-    if (!box) continue;
-    const hit = raycaster.ray.intersectBox(box, hitPoint);
-    if (!hit) continue;
-    const d = raycaster.ray.origin.distanceToSquared(hitPoint);
-    if (d < bestDistance) { bestDistance = d; bestIndex = i; }
-  }
-  renderer.domElement.style.cursor = bestIndex >= 0 ? 'pointer' : 'default';
-  if (bestIndex >= 0) {
-    const profile = hoverProfiles[bestIndex];
-    if (profile) {
-      setGlowTarget(profile.x, profile.y + .05, profile.z, 1, bestIndex, profile.angle, 8.5);
-      return;
-    }
-  }
-  if (raycaster.ray.intersectPlane(floorPlane, glowHit)) {
-    setGlowTarget(glowHit.x, glowHit.y, glowHit.z, 1, -1, T.MathUtils.degToRad(4.2), 4.2);
-  }
-}
-function setGlowTarget(x, y, z, strength, hoverIndex = -1, angle = T.MathUtils.degToRad(4.2), intensity = 2.5) {
-  glowTarget.set(x, y, z);
-  glowTargetStrength = strength;
-  hoveredModel = hoverIndex;
-  spotAngleTarget = angle;
-  spotIntensityTarget = intensity;
-  runtime?.request(FRAME_RENDER | FRAME_ACTIVE);
+function pickModel(e){
+ pointer.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);
+ raycaster.setFromCamera(pointer,camera);
+ if(state==='preview'){
+   const bounds=new T.Box3().setFromObject(models[selected].children[0]);
+   return raycaster.ray.intersectBox(bounds,hitPoint)?selected:-1;
+ }
+ let best=-1,distance=Infinity;
+ homeHitBoxes.forEach((box,i)=>{
+   const hit=raycaster.ray.intersectBox(box,hitPoint);
+   if(!hit)return;
+   const d=raycaster.ray.origin.distanceToSquared(hit);
+   if(d<distance){distance=d;best=i;}
+ });
+ return best;
 }
 
 function getTargets() {
@@ -418,30 +328,7 @@ function updateScene(dt, now) {
   }
 
   if(state!=='home'||transition)return flags|updateTransition(dt);
-  resolvePointer();
-  particleTime += dt;
-  const positionEase = reduced ? 1 : 1 - Math.pow(.76, dt * 60);
-  const strengthEase = reduced ? 1 : 1 - Math.pow(.80, dt * 60);
-  glowCurrent.lerp(glowTarget, positionEase);
-  glowCurrentStrength = T.MathUtils.lerp(glowCurrentStrength, glowTargetStrength, strengthEase);
-  floorReflection?.setGlow(glowCurrent.x, glowCurrent.z, glowCurrentStrength * (hoveredModel >= 0 ? .07 : .12));
-
-  // Pointer movement changes only lightweight light uniforms and transforms.
-  // Contact shadows remain cached until a model/layout transition changes geometry.
-  updateBeam();
-  flags |= updateTransition(dt);
-
-  const glowUnsettled =
-    pointerDirty ||
-    glowCurrent.distanceToSquared(glowTarget) > .000035 ||
-    Math.abs(glowCurrentStrength - glowTargetStrength) > .006 ||
-    Math.abs(spotAngleCurrent - spotAngleTarget) > .00035 ||
-    Math.abs(flashlight.intensity - spotIntensityTarget * glowCurrentStrength) > .018;
-
-  // Pointer lighting updates the inexpensive main pass only. The costly mirror and
-  // shadow passes stay cached until layout/model geometry actually changes.
-  if (glowUnsettled) flags |= FRAME_RENDER | FRAME_ACTIVE;
-  return flags;
+  return flags|updateLift(dt);
 }
 
 function updateHomeComposition(){
@@ -454,7 +341,6 @@ function updateHomeComposition(){
   return box;
  });
  homeHitBoxes=homeHeaderBoxes.map(b=>b.clone().expandByScalar(.08));
- hoverProfiles=homeHeaderBoxes.map(box=>{const c=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());return {x:c.x,y:c.y,z:c.z,angle:T.MathUtils.clamp(Math.atan((Math.max(size.x,size.z)*.54+.18)/Math.max(4.7,9.8-c.y)),T.MathUtils.degToRad(4.9),T.MathUtils.degToRad(9.4))};});
 }
 
 function layout(request = true) {
@@ -462,7 +348,6 @@ function layout(request = true) {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h);
   updateHomeComposition();
-  studioRelays?.layout(w);
 
   if(keyLight){const extent=w<=760?20:8;Object.assign(keyLight.shadow.camera,{left:-extent,right:extent,top:w<=760?20:6,bottom:w<=760?-20:-4,far:w<=760?55:28});keyLight.shadow.camera.updateProjectionMatrix();markStaticShadowsDirty();}
   fitStudioCamera(camera, w, h, homeHeaderBoxes);
@@ -497,7 +382,7 @@ function navigate(s, i = selected, push = true) {
   hideProjectDetail();
   if(s==='preview' && document.documentElement.dataset.renderer==='fallback')s='index';
   document.body.style.setProperty('--reveal',s==='preview'&&!reduced&&models.length?0:1);
-  resetTransientLighting();
+  hoverModel(-1);
   state = s; selected = i; filter = 'All';
   if(renderer)renderer.domElement.style.cursor='';
   applyViewState({ state, selected, names, cats, statements, filter, onFilter: handleFilter });
@@ -558,7 +443,11 @@ function bindUI() {
   const print=document.querySelector('.home-print');
   document.querySelectorAll('.object-label').forEach((b,i)=>{
     const pick=()=>print.dataset.focus=i;
-    b.addEventListener('pointerenter',pick);
+    b.addEventListener('pointerenter',e=>{
+      pick();
+      if(!transition&&state==='home'&&pointerHover.matches&&e.pointerType!=='touch')hoverModel(i);
+    });
+    b.addEventListener('pointerleave',()=>hoverModel(-1));
     b.addEventListener('focus',pick);
   });
   $('#brand').onclick = () => navigate('home');
@@ -586,37 +475,26 @@ function bindUI() {
     navigate('home');
   });
   window.addEventListener('popstate', () => readHash(false));
-  window.addEventListener('ui-panel-light', (e) => { panelReflectionHover = e.detail?.active ? 1 : 0; syncPanelFloorReflection(); runtime?.request(FRAME_RENDER | FRAME_REFLECTION); });
 
 }
 
 function bindSceneInput() {
-  renderer.domElement.addEventListener('pointermove', e => {
-    if (state !== 'home') return;
-    pointerClientX = e.clientX; pointerClientY = e.clientY; pointerDirty = true;
-    runtime.request(FRAME_RENDER | FRAME_ACTIVE);
-  }, { passive: true });
-  renderer.domElement.addEventListener('pointerleave', () => {
-    pointerDirty = false;
-    if (state === 'home') setGlowTarget(glowTarget.x, glowTarget.y, glowTarget.z, 0, -1, T.MathUtils.degToRad(4.2), 0);
-  });
-  renderer.domElement.addEventListener('click', e => {
-    if (state==='index'||transition) return;
-    pointer.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1);
-    raycaster.setFromCamera(pointer, camera);
-    if(state==='preview'){
-      const bounds=new T.Box3().setFromObject(models[selected].children[0]);
-      if(raycaster.ray.intersectBox(bounds,hitPoint))navigate('index',selected);
-      return;
-    }
-    let bestIndex = -1, bestDistance = Infinity;
-    for (let i = 0; i < homeHitBoxes.length; i++) {
-      const hit = raycaster.ray.intersectBox(homeHitBoxes[i], hitPoint);
-      if (!hit) continue;
-      const d = raycaster.ray.origin.distanceToSquared(hitPoint);
-      if (d < bestDistance) { bestDistance = d; bestIndex = i; }
-    }
-    if (bestIndex >= 0) navigate('preview', bestIndex);
+  const canvas=renderer.domElement;
+  canvas.addEventListener('pointermove',e=>{
+    if(transition||state==='index'||e.pointerType==='touch'||!pointerHover.matches)return;
+    const index=pickModel(e);
+    if(state==='home')hoverModel(index);
+    else canvas.style.cursor=index<0?'':'pointer';
+  },{passive:true});
+  const leave=()=>{hoverModel(-1);canvas.style.cursor='';};
+  for(const event of ['pointerleave','pointercancel'])canvas.addEventListener(event,leave);
+  window.addEventListener('blur',leave);
+  canvas.addEventListener('click',e=>{
+    if(state==='index'||transition)return;
+    const bestIndex=pickModel(e);
+    if(bestIndex<0)return;
+    if(state==='preview')navigate('index',selected);
+    else navigate('preview', bestIndex);
   });
   renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); runtime.setPaused(true); $('#failure').hidden = false; });
   renderer.domElement.addEventListener('webglcontextrestored', () => {
@@ -628,7 +506,7 @@ function bindSceneInput() {
     if (!document.hidden) runtime.renderWithReflection();
   });
   window.addEventListener('pageshow', () => {
-    resetTransientLighting();
+    hoverModel(-1);
     floorReflection?.clear?.();
     syncPanelFloorReflection();
     runtime?.request(FRAME_RENDER | FRAME_REFLECTION);
@@ -652,7 +530,6 @@ async function init() {
   try {
     bindUI();
     initUIMotion();
-    initSurfaceLightInteraction();
     if(!location.hash.endsWith('/preview')&&names.some(name=>location.hash.startsWith('#'+name.toLowerCase()+'/'))){
       readHash(false);
       document.documentElement.dataset.boot='ready';
@@ -684,7 +561,6 @@ async function init() {
     const deskMetalNormal=await loadTexture(loader, DESK_NORMAL,18);
 
     studioHour=hourInTimezone(studioTimezone);
-    const nightStudio=studioHour<6||studioHour>=19;
     ground=createStudioBackdrop({
       normalMap:deskMetalNormal,
       environment:scene.environment,
@@ -697,46 +573,9 @@ async function init() {
     keyCompanionLight=new T.DirectionalLight(0xfff8e9,.24);keyCompanionLight.position.set(3.8,7.6,1.6);keyCompanionLight.castShadow=false;scene.add(keyCompanionLight);
     fillLight=new T.DirectionalLight(0xf4f0e8,.15);fillLight.position.set(6.4,6.4,-4.4);scene.add(fillLight);
 
-    flashlightTarget = new T.Object3D(); scene.add(flashlightTarget);
-    flashlight = new T.SpotLight(0xffffff, 0, 0, T.MathUtils.degToRad(4.2), .92, 0); flashlight.position.set(0, 9.4, 2.8); flashlight.target = flashlightTarget; flashlight.castShadow = false; scene.add(flashlight);
-    const beamVert=`varying vec2 vUv;varying vec3 vViewPos;void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(position,1.0);vViewPos=mv.xyz;gl_Position=projectionMatrix*mv;}`;
-    const beamFrag=`uniform vec3 uColor;uniform float uOpacity;uniform float uTime;varying vec2 vUv;varying vec3 vViewPos;
-      float hash21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-      float noise21(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),mix(hash21(i+vec2(0,1)),hash21(i+vec2(1)),f.x),f.y);}
-      void main(){
-       float travel=1.-vUv.y;
-       float halfWidth=mix(.055,.50,pow(travel,.82));
-       float across=abs(vUv.x-.5);
-       float edge=1.-smoothstep(halfWidth*.48,halfWidth,across);
-       float ends=smoothstep(.015,.14,travel)*(1.-smoothstep(.86,1.,travel));
-       vec2 p=vec2((vUv.x-.5)*9.,travel*8.5);
-       float broad=noise21(p+vec2(uTime*.025,-uTime*.018));
-       float fine=noise21(p*2.7+vec2(-uTime*.045,uTime*.032));
-       float shafts=.72+.28*sin((vUv.x-.5)*32.+travel*7.+broad*2.2);
-       float density=mix(.54,1.,broad)*mix(.78,1.,fine)*shafts;
-       float core=exp(-pow(across/max(halfWidth,.001),2.)*2.1);
-       float depthFade=clamp(1.-length(vViewPos)*.010,0.76,1.);
-       float alpha=uOpacity*edge*ends*density*(.55+.45*core)*depthFade;
-       gl_FragColor=vec4(uColor,alpha);
-      }`;
-    const beamMaterial=new T.ShaderMaterial({
-      uniforms:{uColor:{value:new T.Color(nightStudio?0xdce7ff:0xfff6df)},uOpacity:{value:0},uTime:{value:0}},
-      vertexShader:beamVert,fragmentShader:beamFrag,transparent:true,depthWrite:false,depthTest:true,
-      blending:T.AdditiveBlending,side:T.DoubleSide,toneMapped:false
-    });
-    // A camera-readable volume plane avoids the hollow cone edge while retaining
-    // layered fog detail. It is only visible over a model, so the idle cost is zero.
-    beamHalo=new T.Mesh(new T.PlaneGeometry(2,1),beamMaterial);beamHalo.renderOrder=1;scene.add(beamHalo);
-    const dustCount = lowPower ? 28 : 56, dustPos = new Float32Array(dustCount * 3), dustSeed = new Float32Array(dustCount);
-    for (let i = 0; i < dustCount; i++) { const h = Math.random(), a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * h * .92; dustPos[i*3] = Math.cos(a) * r; dustPos[i*3+1] = .5 - h; dustPos[i*3+2] = Math.sin(a) * r; dustSeed[i] = Math.random(); }
-    const dustGeom = new T.BufferGeometry(); dustGeom.setAttribute('position', new T.BufferAttribute(dustPos, 3)); dustGeom.setAttribute('aSeed', new T.BufferAttribute(dustSeed, 1));
-    const dustMat = new T.ShaderMaterial({ uniforms: { uOpacity: { value: 0 }, uTime: { value: 0 }, uColor: { value: new T.Color(nightStudio ? 0xdce7ff : 0xfff6df) } }, vertexShader: `attribute float aSeed;uniform float uTime;varying float vSeed;void main(){vSeed=aSeed;vec3 p=position;p.y+=sin(uTime*.55+aSeed*18.)*.009;vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=(1.25+aSeed*2.35)*(26./max(1.,-mv.z));gl_Position=projectionMatrix*mv;}`, fragmentShader: `uniform float uOpacity;uniform vec3 uColor;varying float vSeed;void main(){float d=length(gl_PointCoord-.5);float soft=1.-smoothstep(.12,.5,d);float twinkle=.55+.45*sin(vSeed*31.);gl_FragColor=vec4(uColor,uOpacity*soft*twinkle);}`, transparent: true, depthWrite: false, depthTest: true, blending: T.AdditiveBlending });
-    beamParticles = new T.Points(dustGeom, dustMat); beamParticles.renderOrder = 3; scene.add(beamParticles);
-    flashlight.visible = false; beamHalo.visible = false; beamParticles.visible = false;
     applyStudioTime(studioHour,{refreshShadow:false});
 
     floorReflection = createFloorReflection(renderer, scene, ground);
-    floorReflection.setTransientObjects([flashlight, beamHalo, beamParticles]);
     floorReflection.clear();
     runtime = createFrameRuntime(drawFrame);
     runtime.setPaused(true);
@@ -745,12 +584,8 @@ async function init() {
     liquidHeader = createLiquidHeader({ scene, camera, floorReflection, runtime });
     liquidPanels = createLiquidPanels({ runtime, onLayout: syncPanelFloorReflection });
 
-    studioRelays=createStudioRelays(scene);
-    studioRelays.layout(innerWidth);
     // Build the three model groups once.
-    const plate=await loader.loadAsync('assets/plates/F36.webp');
-    plate.colorSpace=T.SRGBColorSpace;plate.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-    models = createModels(plate);
+    models = createModels();
     models.forEach((m, i) => {
       const f = HOME_TRANSFORMS[i]; m.scale.set(f[2], f[3], f[5]);
       const root = new T.Group(); root.add(m); root.position.set(f[0], 0, f[1]); root.rotation.y = f[4];
@@ -759,7 +594,7 @@ async function init() {
     updateHomeComposition();
 
     contactShadows=createContactShadows(models,floorReflection);
-    floorReflection.setTransientObjects([flashlight,beamHalo,beamParticles,...contactShadows.meshes,...uiReflectionProxies.contacts,...liquidHeader.transientObjects]);
+    floorReflection.setTransientObjects([...contactShadows.meshes,...uiReflectionProxies.contacts,...liquidHeader.transientObjects]);
 
     bindSceneInput();
     layout(false);
@@ -773,9 +608,6 @@ async function init() {
     syncHomeLabelsToObjects();
     syncPanelFloorReflection();
 
-    // First settled frame: explicitly reset all transient beam state and clear reflection history
-    // before any planar/glass capture. This prevents stale first-load or bfcache beam ghosts.
-    resetTransientLighting();
     floorReflection.clear();
     if(state==='home')renderer.compile(scene, camera);
     syncContactShadows();

@@ -5,7 +5,7 @@ export function createContactShadows(roots,reflection){
  const meshes=roots.map((root,i)=>{
   const model=root.children[0];
   model.updateMatrix();
-  const parts=model.children.filter(m=>m.userData.grounded||['Lower board','Study sheet'].includes(m.name));
+  const parts=model.children.filter(m=>m.userData.grounded);
   const layers=parts.map(m=>{
     m.updateMatrix();m.geometry.computeBoundingBox();
     return m.geometry.boundingBox.clone().applyMatrix4(m.matrix).applyMatrix4(model.matrix);
@@ -25,7 +25,7 @@ export function createContactShadows(roots,reflection){
      vec2 point=(invPlan[j]*vec4(p+vec2(${x.toFixed(6)},${z.toFixed(6)}),0.,1.).xzyw).xz;
      vec2 q=abs(point)-rects[j]+.05;
      float d=length(max(q,0.))+min(max(q.x,q.y),0.)-.05;
-     float h=${i===2?'float(j)*.08':'0.'}+lift*.28;
+     float h=${i===2?'float(j)*.034':'0.'}+lift*.28;
      float tight=1.-smoothstep(-.06-h,.075+h,d);
      float broad=1.-smoothstep(-.18-h,.34+h,d);
      a=max(a,mix(tight,broad,.48)/(1.+h*4.));
