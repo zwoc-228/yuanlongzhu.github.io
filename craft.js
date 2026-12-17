@@ -13,7 +13,7 @@ export function finish(color,kind='paper',opacity=1){
    opacity,transparent:translucent,depthWrite:!translucent,side:translucent?T.DoubleSide:T.FrontSide});
  if(kind==='steel')m.metalness=.57;
  if(kind==='silver')m.metalness=.72;
- if(kind==='board'){m.sheen=.16;m.sheenColor.set(0xb7d0da);m.sheenRoughness=.88;}
+ if(kind==='board'){m.sheen=.16;m.sheenColor.set(0xff8833);m.sheenRoughness=.88;}
  if(kind==='paper'){m.sheen=.18;m.sheenColor.set(0xfff7eb);m.sheenRoughness=.83;}
  if(kind==='opal'){m.ior=1.49;m.specularIntensity=1.0;m.clearcoatRoughness=.12;m.forceSinglePass=true;m.side=T.FrontSide;}
  m.customProgramCacheKey=()=>kind;
@@ -44,11 +44,11 @@ export function finish(color,kind='paper',opacity=1){
       outgoingLight*=1.-side*(.055+.07*sin(line)*(1.-smoothstep(1.,4.,fwidth(line)))+.12*pow(abs(heightRatio*2.-1.),5.));
     `:''}
     ${kind==='paper'?`
-      outgoingLight*=mix(.91,1.02,smoothstep(-1.25,1.15,localP.x+localP.z*.4));
+      outgoingLight*=mix(1.12,1.25,smoothstep(-1.25,1.15,localP.x+localP.z*.4));
     `:''}
     ${kind==='opal'?`
       // Distance to the next face approximates the light path through the resin.
-      vec3 halfBox=vec3(.66,.335,.66);
+      vec3 halfBox=vec3(.59,.335,.78);
       vec3 ray=normalize(localP-localEye);
       vec3 exitT=(sign(ray)*halfBox-localP)/(ray+vec3(.00001));
       float path=max(0.,min(exitT.x,min(exitT.y,exitT.z)));

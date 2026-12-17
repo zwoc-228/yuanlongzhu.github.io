@@ -18,9 +18,9 @@ const run=new Function('T','models','home','camera','innerWidth','innerHeight','
  for (const route of ['index','home','index','home']){
    state=route;
    startTransition();updateTransition();
-   now+=390;updateTransition();
+   now+=340;updateTransition();
    if(!reduced)assert(Math.abs(dockAmount-.5)<.001);
-   now+=390;updateTransition();
+   now+=340;updateTransition();
    assert.equal(transition,null);
    models.forEach((root,i)=>{
     if(state==='home'){

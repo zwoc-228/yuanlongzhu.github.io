@@ -1,4 +1,4 @@
-import {PROJECT_RECORDS,IMAGE_SIZES} from './content-data.js';
+import {PROJECT_RECORDS,ORDER} from './content-data.js';
 let detailEnterTimer = 0;
 let categoryEnterTimer = 0;
 let detailOpener = null;
@@ -111,109 +111,80 @@ export function renderIndex({ state, selected, filter, cats, titles, subs, onOpe
 
   el.scrollTop=0;
   document.querySelector('#category').scrollTop=0;
-  const groups=selected===3?[1,2,0]:[selected];
-  for(const group of groups)PROJECT_RECORDS[group].forEach((record,i)=>{
-    if(filter!=='All'&&filter!==record.type)return;
+  for(const record of ORDER){
+    if(selected!==3&&record.selected!==selected)continue;
     const button=document.createElement('button');
-    button.type='button';button.className='work';
-    const image=document.createElement('img');
-    const frame=document.createElement('div');frame.className='frame';
+    button.className='work';
     button.dataset.id=record.id;
-    if(record.cover){
-      image.src=record.cover;image.style.objectPosition=record.focus;frame.append(image);
-    }else{
-      frame.classList.add('paper');frame.textContent='“As an architect, instead of falling into an excessive admiration for images, I choose to become a critic of the medium in this media age.”';
-    }
-    button.style.setProperty('--n',Math.min(4,wrap.childElementCount));
-    image.alt='';image.decoding='async';image.loading=i<2?'eager':'lazy';
-    const label=document.createElement('span');label.textContent=record.title;
-    const meta=document.createElement('small');
-    meta.textContent=[['Writing','Architecture','Research'][group],record.location,record.year].filter(Boolean).join(' · ');
-    const foot=document.createElement('div');foot.className='caption';
-    foot.append(label,meta);button.append(frame,foot);
-    button.onclick=()=>{detailOpener=button;onOpen({...record,selected:group,index:i});};
+    const frame=document.createElement('div');
+    frame.className='frame';
+    frame.append(pageImage(record.pages[0],wrap.childElementCount<2));
+    const foot=document.createElement('div'),title=document.createElement('span');
+    foot.className='caption';
+    title.textContent=record.title;
+    foot.append(title);
+    button.append(frame,foot);
+    button.onclick=()=>{detailOpener=button;onOpen(record)};
     wrap.append(button);
-  });
+  }
   el.append(wrap);
-  setTimeout(() => { if (wrap.isConnected) wrap.dataset.phase = 'ready'; }, 16);
+  if(!document.body.classList.contains('is-transitioning'))arrive(wrap);
 }
 
-export function showProjectDetail(record) {
-  const {title,hero:image,type:category,year,selected=0,summary,subtitle,source,gallery=[],credit,instructors,location}=record;
-  const card = document.querySelector('#detail-card');
-  const img = document.querySelector('#detail-image');
-  const heading = document.querySelector('#detail-title');
-  const text = document.querySelector('#detail-text');
-  const kicker = document.querySelector('#detail-kicker');
-  const categoryNode = document.querySelector('#detail-category');
-  const yearNode = document.querySelector('#detail-year');
-  if (!card || !img || !heading || !text || !kicker || !categoryNode || !yearNode) return;
-
-  clearTimeout(detailEnterTimer);
-  highlightModel(selected);
-  card.classList.toggle('has-cover',!!record.cover);
-  card.dataset.section=['writing','architecture','research'][selected];
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function arrive(node,distance=18){
+  node.getAnimations().forEach(a=>a.cancel());
+  if(!reducedMotion.matches)node.animate([{transform:'translateY('+distance+'px)'},{transform:'translateY(0)'}],
+   {duration:410,easing:'cubic-bezier(.22,1,.36,1)'});
+}
+function pageImage(page,eager){
+  const img=new Image(2679,1895);
+  img.alt='';
+  img.loading=eager?'eager':'lazy';
+  img.decoding='async';
+  img.onerror=()=>{
+    const fallback=document.createElement('div');
+    fallback.className='placeholder';
+    fallback.textContent='Placeholder';
+    img.replaceWith(fallback);
+  };
+  img.src=page.image;
+  return img;
+}
+export function showProjectDetail(record){
+  const card=document.querySelector('#detail-card'),plates=document.querySelector('#project-plates');
+  const heading=document.querySelector('#detail-title');
+  const next=document.querySelector('#dock-next');
+  const following=ORDER[(ORDER.findIndex(r=>r.id===record.id)+1)%ORDER.length];
+  next.title='Next project · '+following.title;
+  next.onclick=()=>openCase(following);
+  highlightModel(record.selected);
   document.querySelector('#category').inert=true;
   document.querySelector('#scene').inert=true;
-  card.inert = false;
-  card.dataset.phase = 'enter';
-  card.hidden = false;
-  card.scrollTop=0;
+  card.inert=false;
+  card.hidden=false;
   document.body.classList.add('detail-open');
-  const lead=record.cover;
-  const size=IMAGE_SIZES[lead];
-  if(size)[img.width,img.height]=size;
-  img.parentElement.hidden=!lead;
-  if(lead)img.src=lead;else img.removeAttribute('src');
-  img.alt = `${title} — project preview`;
-  document.title=title+' — Yuanlong Zhu';
-  heading.textContent = title;
-  const phrase=document.createElement('span');
-  phrase.textContent=record.subtitle.charAt(0).toUpperCase()+record.subtitle.slice(1);
-  heading.append(phrase);
-  const next=document.querySelector('#next-work');
-  const order=[1,2,0].flatMap(g=>PROJECT_RECORDS[g].map((r,index)=>({...r,selected:g,index})));
-  const sequence=history.state?.returnMode==='work'?order:order.filter(r=>r.selected===selected);
-  const following=sequence[(sequence.findIndex(r=>r.id===record.id)+1)%sequence.length];
-  next.hidden=sequence.length<2;
-  next.textContent=following.title;
-  next.setAttribute('aria-label','Next project: '+following.title);
-  next.onclick=()=>openCase(following);
-  kicker.textContent = [location||'Yuanlong Zhu',year].filter(Boolean).join(' · ');
-  card.querySelector('.project-credits').open=false;
-  categoryNode.textContent = [credit,instructors&&'Instructor: '+instructors].filter(Boolean).join(' · ');
-  yearNode.textContent = source;
-  text.replaceChildren(...summary.split('\n\n').map(copy=>{
-    const p=document.createElement('p');
-    p.textContent=copy;
-    return p;
-  }));
-  const plates=document.querySelector('#project-plates');plates.replaceChildren();
-  for(const chapter of record.chapters){
+  heading.textContent=record.title;
+  document.title=record.title+' — Yuanlong Zhu';
+  plates.replaceChildren(...record.pages.map((page,i)=>{
     const section=document.createElement('section');
-    const prose=document.createElement('div');prose.className='prose';
-    const h=document.createElement('h3');h.textContent=chapter.title;prose.append(h);
-    for(const str of chapter.copy.split('\n\n')){
-      const paragraph=document.createElement('p');paragraph.textContent=str;prose.append(paragraph);
+    section.className='folio';
+    section.dataset.page=page.key;
+    const img=pageImage(page,i<2);
+    img.alt=record.title+' · '+(i+1);
+    section.append(img);
+    if(page.text){
+      const copy=document.createElement('details'),toggle=document.createElement('summary'),body=document.createElement('p');
+      toggle.textContent='Text';
+      body.textContent=page.text.replace(/\u00ad\s*/g,'').replace(/ *\n/g,'\n');
+      copy.append(toggle,body);
+      section.append(copy);
     }
-    const spread=document.createElement('div');spread.className='spread';
-    if(chapter.images.length===1){
-      const [w,h]=IMAGE_SIZES[chapter.images[0].image];
-      if(h>w*.95)section.className='diptych';
-    }
-    for(const item of chapter.images){
-      const fig=document.createElement('figure'),photo=document.createElement('img');
-      [photo.width,photo.height]=IMAGE_SIZES[item.image];
-      photo.alt=item.caption;photo.loading='lazy';photo.decoding='async';photo.src=item.image;
-      const cap=document.createElement('figcaption');cap.textContent=item.caption;
-      fig.append(photo,cap);spread.append(fig);
-    }
-    section.append(prose);if(spread.childElementCount)section.append(spread);plates.append(section);
-  }
-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    card.querySelector('.detail-copy').animate([{translate:'0 12px'},{translate:'0 0'}],{duration:320,easing:'cubic-bezier(.18,.8,.2,1)'});
-  }
-  detailEnterTimer = setTimeout(() => { if (!card.hidden) {card.dataset.phase = 'ready';heading.focus({preventScroll:true});} }, 16);
+    return section;
+  }));
+  card.scrollTo({top:history.state?.y||0,behavior:'instant'});
+  heading.focus({preventScroll:true});
+  arrive(plates,24);
 }
 
 export function hideProjectDetail() {
@@ -229,6 +200,7 @@ export function hideProjectDetail() {
   document.body.classList.remove('detail-open');
   detailOpener?.focus({preventScroll:true});
   card.hidden=true;
+  arrive(document.querySelector('#index-content'),-12);
   card.dataset.phase='idle';
 }
 
@@ -254,10 +226,10 @@ export function showInfo(title, text) {
 
 export function openCase(record){
   const part=['writing','architecture','research'][record.selected];
-  const method=document.body.classList.contains('detail-open')?'replaceState':'pushState';
-  const returnMode=history.state?.caseId?history.state.returnMode:(document.body.classList.contains('preview')?'preview':'index');
-  const origin=method==='replaceState'?history.state?.returnMode:location.hash==='#work'?'work':returnMode;
-  history[method]({caseId:record.id,returnMode:origin},'', '#'+part+'/'+record.id);
+  const previous=document.body.classList.contains('detail-open');
+  if(previous)history.replaceState({...history.state,y:document.querySelector('#detail-card').scrollTop},'');
+  const returnMode=previous?'detail':location.hash==='#work'?'work':'index';
+  history.pushState({caseId:record.id,returnMode},'', '#'+part+'/'+record.id);
   showProjectDetail(record);
 }
 

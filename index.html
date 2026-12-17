@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en" data-boot="loading" data-scene-ready="false">
 <head>
-  <meta name="portfolio-build" content="round75">
+  <meta name="portfolio-build" content="round77">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
@@ -30,8 +30,8 @@
     <button data-dock="2" aria-label="Research"><span>Research</span></button>
   </nav>
   <nav class="page-actions" aria-label="Page controls">
-    <button id="dock-home">Home</button>
-    <button data-dialog="about">Info</button>
+    <button class="reading" id="dock-back" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button><button id="dock-home">Home</button><button class="reading" id="dock-top" aria-label="Back to top" title="Back to top"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+    <button data-dialog="about">Info</button><button class="reading" id="dock-next" aria-label="Next project" title="Next project"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
   </nav>
 
   <div class="home-print" aria-hidden="true"></div>
@@ -61,14 +61,8 @@
       <div id="index-content" class="index-content liquid-panel-dom"></div>
     </section>
       <article id="detail-card" class="detail-card" hidden aria-live="polite">
-        <div class="detail-copy">
-          <small id="detail-kicker"></small>
-          <h2 tabindex="-1" id="detail-title"></h2>
-          <div id="detail-text"></div>
-          <details class="project-credits"><summary>Project details</summary><div class="detail-meta"><span id="detail-category"></span><span id="detail-year"></span></div></details>
-        </div>
-        <div id="detail-link"><img id="detail-image" alt=""></div>
-        <div id="project-plates" class="project-plates"></div><button id="next-work"></button>
+        <h2 id="detail-title" tabindex="-1"></h2>
+        <div id="project-plates"></div>
       </article>
   </main>
 

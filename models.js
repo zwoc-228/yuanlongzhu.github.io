@@ -20,7 +20,7 @@ function notebook(){
  outline.closePath();
  const cover=new T.ExtrudeGeometry(outline,{depth:3.24,bevelSegments:3,bevelThickness:.008,bevelSize:.006,curveSegments:12});
  cover.translate(0,.006,-1.62);
- surface(g,'Cover',cover,finish(0x66889a,'board'),0,0,0).userData.grounded=true;
+ surface(g,'Cover',cover,finish(0xff5800,'board'),0,0,0).userData.grounded=true;
  block(g,'Pages',finish(0xf5f0e6,'pages'),2.29,.239,3.136,-.012,.043,0,.016);
  return g;
 }
@@ -29,10 +29,10 @@ function notebook(){
 function massing(){
  const g=new T.Group();
  const volumes=[
-  ['Chalk',0xeee8dd,'mineral',1.32,1.32,1.32,-.70,-.70],
-  ['Steel',0x324d70,'steel',1.32,.955,1.32,-.70,.70],
-  ['Mist',0x7ab8c3,'opal',1.32,.67,1.32,.70,-.70],
-  ['Silver',0xb8bdc2,'silver',1.32,.30,1.32,.70,.70]
+  ['Chalk',0xeee8dd,'mineral',1.18,1.32,1.56,-.62,-.81],
+  ['Steel',0x324d70,'steel',1.18,.955,1.56,-.62,.81],
+  ['Mist',0x7ab8c3,'opal',1.18,.67,1.56,.62,-.81],
+  ['Silver',0xb8bdc2,'silver',1.18,.30,1.56,.62,.81]
  ];
  for(const [name,color,kind,w,h,d,x,z] of volumes){
   const m=finish(color,kind,kind==='opal'?.84:1);
@@ -45,8 +45,8 @@ function massing(){
 
 function studies(){
  const g=new T.Group();
- const lower=block(g,'Sheet',finish(0xc5d1d9),2.44,.041,3.16,-.09,.002,-.09,.011);
- const upper=block(g,'Sheet',finish(0xf7f3ea),2.44,.026,3.16,.09,.045,.09,.01);
+ const lower=block(g,'Sheet',finish(0xe1e6eb),2.44,.041,3.16,-.09,.002,-.09,.011);
+ const upper=block(g,'Sheet',finish(0xffffff),2.44,.026,3.16,.09,.045,.09,.01);
  lower.rotation.y=-.042;
  upper.rotation.y=.042;
  lower.userData.grounded=upper.userData.grounded=true;

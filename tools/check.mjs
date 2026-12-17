@@ -17,11 +17,11 @@ assert.equal(new Set(masses.map(m=>m.material.customProgramCacheKey())).size,4);
 assert(masses.some(m=>m.material.transparent));
 const blocks=masses.map(m=>new T.Box3().setFromObject(m));
 const footprint=new T.Box3().setFromObject(models[1]).getSize(new T.Vector3());
-assert(Math.abs(footprint.x-footprint.z)<.00001);
+assert(Math.abs(footprint.x-2.42)<.00001);
 for(const [i,b] of blocks.entries()){
  const size=b.getSize(new T.Vector3());
- assert(Math.abs(size.x-size.z)<.00001);
- assert(Math.abs(size.x-1.32)<.00001);
+ assert(Math.abs(size.z-1.56)<.00001);
+ assert(Math.abs(size.x-1.18)<.00001);
  assert(Math.abs(b.min.y)<.005);
  assert(!blocks.slice(i+1).some(other=>other.intersectsBox(b)));
 }
@@ -99,3 +99,9 @@ for(const t of [0,.5,1,.25,0]){
  assert(Math.abs(contacts.meshes[1].material.uniforms.heights.value[1]-.165*t)<1e-6);
 }
 contacts.dispose();
+for(const [i,m] of createModels().entries()){
+ const f=HOME_TRANSFORMS[i];
+ m.scale.set(f[2],f[3],f[5]);
+ const size=new T.Box3().setFromObject(m).getSize(new T.Vector3());
+ assert(Math.abs(size.x-2.432)<.003&&Math.abs(size.z-3.256)<.003);
+}

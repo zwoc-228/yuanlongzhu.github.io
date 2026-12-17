@@ -194,7 +194,7 @@ function getTargets(){
    const slot=document.querySelector('[data-dock="'+i+'"]').getBoundingClientRect();
    const destination=new T.Vector3((slot.left+slot.width/2-innerWidth/2)*unit,
     (innerHeight/2-slot.top-slot.height/2)*unit,-depth).applyMatrix4(camera.matrixWorld);
-   const scale=unit*Math.min(slot.width,slot.height)*.73/[3.13,2.72,3.81][i];
+   const scale=unit*Math.min(slot.width,slot.height)*.73/3.256;
    const h=home[i];
    return {destination,scale,top,origin:new T.Vector3(h.x,0,h.z),
     orientation:new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),h.r),size:h.s};
@@ -208,7 +208,7 @@ function poseDock(amount,targets){
  models.forEach((root,i)=>{
    const t=targets[i];
    const move=amount,turn=1-(1-amount)**1.5;
-   const shrink=1-(1-amount)**1.65;
+   const shrink=1-(1-amount)**1.28;
    root.position.lerpVectors(t.origin,t.destination,move);
    root.quaternion.slerpQuaternions(t.orientation,t.top,turn);
    root.userData.planScale=t.scale;
@@ -229,7 +229,7 @@ function startTransition(){
     lift:m.children[0].getObjectByName('Steel')?.position.y};
  });
  transition={started:null,from:dockAmount,end,initial,targets:getTargets(),
-   duration:reduced?0:Math.round(780*Math.abs(end-dockAmount))};
+   duration:reduced?0:Math.round(680*Math.abs(end-dockAmount))};
  runtime?.request(FRAME_RENDER|FRAME_ACTIVE);
 }
 function updateTransition(){
@@ -251,7 +251,7 @@ function updateTransition(){
    });
  }
  if(state==='home')document.body.style.setProperty('--labels',smooth(Math.max(0,1-amount*4)));
- document.body.style.setProperty('--arrival',smooth(Math.max(0,(amount-.64)/.36)));
+ document.body.style.setProperty('--arrival',smooth(Math.max(0,(amount-.49)/.51)));
  if(t===1){
    transition=null;
    document.documentElement.dataset.sceneReady='true';
@@ -266,7 +266,7 @@ function animateSlots(dt){
  let moving=false,dirty=false;
  for(const [i,root] of models.entries()){
    const button=document.querySelector('[data-dock="'+i+'"]');
-   const target=!reduced&&dockHover===i?1.12:1;
+   const target=!reduced&&dockHover===i?1.055:1;
    const old=root.userData.zoom??1;
    let z=target+(old-target)*Math.exp(-dt*16);
    if(Math.abs(z-target)<.001)z=target;
@@ -431,10 +431,12 @@ function bindUI() {
     b.addEventListener('blur',()=>point(-1));
   });
   new MutationObserver(()=>runtime?.request(FRAME_ACTIVE)).observe($('.model-dock'),{subtree:true,attributes:true,attributeFilter:['aria-current']});
+  $('#dock-back').onclick=exitCase;
+  $('#dock-top').onclick=()=>$('#detail-card').scrollTo({top:0,behavior:reduced?'instant':'smooth'});
   $('#dock-home').onclick=()=>navigate('home');
   document.querySelectorAll('[data-dock]').forEach(b=>b.onclick=()=>{
     const i=Number(b.dataset.dock);
-    if(state==='index'&&selected===i&&document.body.classList.contains('detail-open'))return exitCase();
+    if(state==='index'&&selected===i&&document.body.classList.contains('detail-open')&&history.state?.returnMode==='index')return exitCase();
     if(state==='index'&&selected===i){
       $('#category').scrollTo({top:0,behavior:reduced?'instant':'smooth'});return;
     }
@@ -458,8 +460,9 @@ function bindUI() {
   }
   function exitCase(){
     if(history.state?.caseId&&history.state?.returnMode){goBack();return}
-    history.replaceState({state,selected},'', '#'+names[selected].toLowerCase()+'/index');
-    hideProjectDetail();
+    const i=names.findIndex(n=>location.hash.startsWith('#'+n.toLowerCase()+'/'));
+    history.replaceState({state,selected:i},'', '#'+names[i].toLowerCase()+'/index');
+    readHash(false);
   }
   $('#info').addEventListener('click', e => { if (e.target === $('#info')) $('#info').close(); });
   document.querySelectorAll('[data-dialog]').forEach(b => b.onclick = () => showInfo(b.dataset.dialog === 'about' ? 'Yuanlong Zhu' : 'Contact', b.dataset.dialog === 'about' ? 'Architecture, writing and research, 2021–2023.' : 'linkedin.com/in/yuanlongzhu'));
