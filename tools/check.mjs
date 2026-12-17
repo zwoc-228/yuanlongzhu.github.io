@@ -98,7 +98,26 @@ for(const t of [0,.5,1,.25,0]){
  });
  assert(Math.abs(contacts.meshes[1].material.uniforms.heights.value[1]-.165*t)<1e-6);
 }
+for(const t of [0,.1,.5,.9,1,.9,.5,.1,0]){
+ roots.forEach(root=>{root.position.y=t*2;root.scale.setScalar(1-t*.9)});
+ contacts.update(t);
+ for(const mesh of contacts.meshes){
+   assert.equal(mesh.visible,t<1);
+   if(t<1)assert(Math.abs(mesh.material.uniforms.opacity.value-[.53,.56,.39][contacts.meshes.indexOf(mesh)]*(1-t)**2*(1+2*t))<1e-6);
+   assert(Math.abs(mesh.position.y+.012)<1e-6);
+ }
+}
 contacts.dispose();
+const {createInkModels}=await import('../ink.js');
+const ink=createInkModels();
+const flat=ink.groups.map(m=>new T.Group().add(m));
+for(const selected of [0,1,2,-1]){
+ assert(advance(T,flat,false,selected));
+ assert.equal(ink.groups[0].userData.hinge.rotation.z,selected===0?.205:0);
+ assert.equal(ink.groups[2].children[1].position.x,.09+(selected===2?.17:0));
+ assert.equal(ink.groups[1].getObjectByName('Steel').position.y,.002+.955/2+(selected===1?.165:0));
+}
+console.log('PASS: shadow continuity in both directions and all three ink interactions.');
 for(const [i,m] of createModels().entries()){
  const f=HOME_TRANSFORMS[i];
  m.scale.set(f[2],f[3],f[5]);

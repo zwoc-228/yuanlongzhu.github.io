@@ -17,13 +17,13 @@ const result={
     gsapHook:fs.readFileSync('dist/index.html','utf8').includes('assets/gsap.min.js'),
     singleUISurface:fs.readFileSync('dist/style.css','utf8').includes('ui-system.css'),
     staticLighting:!app.includes('getHours(')&&!app.includes('setInterval('),
-    matteFloor:!files.includes('dist/floor-reflection.js')&&fs.readFileSync('dist/studio-backdrop.js','utf8').includes('ShadowMaterial'),
+    matteFloor:!files.includes('dist/floor-reflection.js')&&!files.includes('dist/studio-backdrop.js')&&app.includes('renderer.shadowMap.enabled=false'),
     noImageViewer:!files.includes('dist/viewer.js')&&!fs.readFileSync('dist/index.html','utf8').includes('<a id="detail-link"'),
     noStaleCapture:!app.includes('copyFramebufferToTexture')&&!app.includes('glassCaptureReady'),
     stableArchitectureGeometry:app.split("createModels()").length===2&&!app.includes('setArchitectureGlassDetail'),
     hoverLift:app.includes('updateLift(dt)')&&!/SpotLight|beamHalo|setGlow/.test(app),
     coarseHitTesting:app.includes('intersectBox')&&!app.includes('intersectObjects(models, true)'),
-    synchronousShadowRefresh:app.includes('markStaticShadowsDirty')&&!app.includes('transitionFrame')&&!app.includes('hoverShadowTick')
+    synchronousShadowRefresh:app.includes('contactShadows?.update(dockAmount)')&&app.includes('else syncContactShadows();')&&!app.includes('transitionFrame')&&!app.includes('hoverShadowTick')
   }
 };
 console.log(JSON.stringify(result,null,2));

@@ -1,7 +1,7 @@
 
 import { fitStudioCamera } from './camera-rig.js';
 import * as T from './assets/three.module.js';
-import { createStudioBackdrop } from './studio-backdrop.js';
+import { createInkModels } from './ink.js';
 import { createStudioEnvironment } from './studio-environment.js';
 import { createContactShadows } from './contact-shadows.js';
 import { createModels } from './models.js';
@@ -21,7 +21,8 @@ let state = 'home';
 let selected = 1;
 let filter = 'All';
 let renderer, scene, camera, runtime;
-let liquidHeader, ground, hemisphereLight, fillLight;
+const inkMode=new URLSearchParams(location.search).get('style')==='ink';
+let ink=null,liquidHeader,hemisphereLight,fillLight;
 let models = [], home = [], homeHitBoxes = [], homeHeaderBoxes = [], contactShadows = null;
 let keyLight, keyCompanionLight;
 let transition = null;
@@ -37,32 +38,14 @@ window.addEventListener('pointerdown',()=>{keyboardNav=false},true);
 const pointerHover=matchMedia('(any-hover:hover) and (any-pointer:fine)');
 function drawFrame() {
   if (!renderer || !scene || !camera) return;
-  if(state==='index'||transition){
-    const background=scene.background;
-    scene.background=null;
-    const hidden=scene.children.filter(obj=>obj.visible&&!obj.isLight&&!models.includes(obj));
-    hidden.push(...contactShadows.meshes.filter(m=>m.visible));
-    hidden.forEach(obj=>obj.visible=false);
-    const shadows=renderer.shadowMap.enabled;
-    renderer.shadowMap.enabled=false;
-    renderer.setRenderTarget(null);
-    renderer.setClearColor(0,0);
-    renderer.render(scene,planCamera);
-    renderer.shadowMap.enabled=shadows;
-    hidden.forEach(obj=>obj.visible=true);
-    scene.background=background;
-    return;
-  }
-  scene.updateMatrixWorld(true);
+  // Every surface uses the same world matrices and camera for this frame.
+  const moving=state==='index'||transition;
+  if(ink)ink.update(dockAmount,renderer.getPixelRatio());
+  else syncContactShadows();
   renderer.setRenderTarget(null);
-  renderer.render(scene, camera);
-  if (state === 'home') syncHomeLabelsToObjects();
-
+  renderer.render(scene,moving?planCamera:camera);
+  if (!moving) syncHomeLabelsToObjects();
 }
-
-function markKeyShadowDirty() { if (keyLight) keyLight.shadow.needsUpdate = true; }
-function markStaticShadowsDirty() { markKeyShadowDirty(); }
-
 
 function getProjectedScreenBox(box) {
   if (!camera || !box) return null;
@@ -90,7 +73,7 @@ function syncHomeLabelsToObjects() {
   });
 }
 
-function syncContactShadows(){contactShadows?.update();}
+function syncContactShadows(){contactShadows?.update(dockAmount);}
 
 let aimX=0,aimY=0;
 function hoverModel(index,event){
@@ -113,6 +96,7 @@ function articulate(root,index,amount){
  const model=root.children[0];
  root.userData.open=amount;
  if(index===0){
+   if(model.userData.hinge){model.userData.hinge.rotation.z=amount*.205;return}
    const geo=model.getObjectByName('Cover').geometry;
    const {position:p,normal:n}=geo.attributes;
    const rest=geo.userData.closed??={p:p.array.slice(),n:n.array.slice()};
@@ -161,8 +145,6 @@ function updateLift(dt){
    if(last!==m.userData.open)articulate(m,index,m.userData.open);
  }
  if(!moved)return 0;
- syncContactShadows();
- markStaticShadowsDirty();
  return FRAME_RENDER|FRAME_REFLECTION|(active?FRAME_ACTIVE:0);
 }
 
@@ -259,7 +241,6 @@ function updateTransition(){
    transition=null;
    document.documentElement.dataset.sceneReady='true';
    document.body.classList.remove('is-transitioning');
-   syncContactShadows();markStaticShadowsDirty();
  }
  return FRAME_RENDER|(t<1?FRAME_ACTIVE:FRAME_REFLECTION);
 }
@@ -318,7 +299,6 @@ function layout(request = true) {
   renderer.setSize(w, h);
   updateHomeComposition();
 
-  if(keyLight){const extent=w<=760?20:8;Object.assign(keyLight.shadow.camera,{left:-extent,right:extent,top:w<=760?20:6,bottom:w<=760?-20:-4,far:w<=760?55:28});keyLight.shadow.camera.updateProjectionMatrix();markStaticShadowsDirty();}
   fitStudioCamera(camera, w, h, homeHeaderBoxes);
   if(transition) startTransition();
   else if(state!=='home')settleModels();
@@ -340,7 +320,6 @@ function handleFilter(nextFilter) {
 }
 function settleModels(){
  poseDock(state==='home'?0:1,getTargets());
- syncContactShadows();
 }
 function openPreview(record){
   openCase(record);
@@ -363,7 +342,7 @@ function navigate(s, i = selected, push = true) {
   drawIndex();
   
   if (push) pushView({ state, selected, origin:previous }, state === 'home' ? '#home' : i===3?'#work':'#' + names[i].toLowerCase() + '/' + state);
-  if(!graphicsLost&&models.length&&runtime&&contactShadows&&!(previous==='index'&&state==='index')){
+  if(!graphicsLost&&models.length&&runtime&&(ink||contactShadows)&&!(previous==='index'&&state==='index')){
     startTransition();
     updateTransition();
     drawFrame();
@@ -411,7 +390,6 @@ function readHash(push = false, immediate = false) {
   settleModels();
   document.body.classList.remove('is-transitioning');
   transition = null;
-  syncContactShadows();
   if (push) history.pushState({ state, selected }, '', state === 'home' ? '#home' : '#' + names[selected].toLowerCase() + '/' + state);
 }
 
@@ -538,7 +516,6 @@ function bindSceneInput() {
     delete document.documentElement.dataset.renderer;
     layout(false);
     settleModels();
-    markStaticShadowsDirty();
     $('#failure').hidden=true;runtime.setPaused(document.hidden||graphicsLost);runtime.request(FRAME_RENDER|FRAME_REFLECTION);
   });
   document.addEventListener('visibilitychange', () => {
@@ -566,14 +543,13 @@ async function init() {
     }
     renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(devicePixelRatio, lowPower ? 1.25 : 1.7));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = T.VSMShadowMap;
+    renderer.shadowMap.enabled=false;
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.02;
     $('#scene').append(renderer.domElement);
 
     scene = new T.Scene();
-    scene.background = new T.Color(0xffffff);
+    renderer.setClearColor(0,0);
     camera = new T.PerspectiveCamera(27, innerWidth / Math.max(1, innerHeight), .1, 200);
     // Size and aim the renderer before any runtime client can request a frame.  This
     // removes the old 300×150 default-canvas stretch that appeared as horizontal bands.
@@ -582,18 +558,16 @@ async function init() {
     camera.lookAt(0, .45, 0);
     camera.updateProjectionMatrix();
 
-    const pmrem = new T.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(createStudioEnvironment(), .04).texture;
-    scene.environmentIntensity = .72;
-    pmrem.dispose();
-
-    ground=createStudioBackdrop();
-    scene.add(ground);
-
-    hemisphereLight=new T.HemisphereLight(0xffffff,0xcfd7e1,.42);scene.add(hemisphereLight);
-    keyLight=new T.DirectionalLight(0xfffaf4,1.68);keyLight.position.set(-5.1,10.2,3.6);keyLight.castShadow=true;keyLight.shadow.mapSize.set(lowPower?1024:2048,lowPower?1024:2048);Object.assign(keyLight.shadow.camera,{left:-8,right:8,top:6,bottom:-4,near:.1,far:28});keyLight.shadow.bias=-.00008;keyLight.shadow.normalBias=.0048;keyLight.shadow.radius=15;keyLight.shadow.blurSamples=lowPower?8:14;keyLight.shadow.autoUpdate=false;keyLight.shadow.needsUpdate=true;scene.add(keyLight);
-    keyCompanionLight=new T.DirectionalLight(0xeaf4ff,.33);keyCompanionLight.position.set(3.8,7.6,1.6);keyCompanionLight.castShadow=false;scene.add(keyCompanionLight);
-    fillLight=new T.DirectionalLight(0xffffff,.26);fillLight.position.set(6.4,6.4,-4.4);scene.add(fillLight);
+    if(!inkMode){
+      const pmrem = new T.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(createStudioEnvironment(), .04).texture;
+      scene.environmentIntensity = .72;
+      pmrem.dispose();
+      hemisphereLight=new T.HemisphereLight(0xffffff,0xcfd7e1,.42);scene.add(hemisphereLight);
+      keyLight=new T.DirectionalLight(0xfffaf4,1.68);keyLight.position.set(-5.1,10.2,3.6);scene.add(keyLight);
+      keyCompanionLight=new T.DirectionalLight(0xeaf4ff,.33);keyCompanionLight.position.set(3.8,7.6,1.6);keyCompanionLight.castShadow=false;scene.add(keyCompanionLight);
+      fillLight=new T.DirectionalLight(0xffffff,.26);fillLight.position.set(6.4,6.4,-4.4);scene.add(fillLight);
+    }
 
     runtime = createFrameRuntime(drawFrame);
     runtime.setPaused(true);
@@ -601,7 +575,8 @@ async function init() {
     liquidHeader = createLiquidHeader({ scene, camera, runtime });
 
     // Build the three model groups once.
-    models = createModels();
+    if(inkMode)ink=createInkModels();
+    models=ink?ink.groups:createModels();
     models.forEach((m, i) => {
       const f = HOME_TRANSFORMS[i]; m.scale.set(f[2], f[3], f[5]);
       const root = new T.Group(); root.add(m); root.position.set(f[0], 0, f[1]); root.rotation.y = f[4];
@@ -609,7 +584,7 @@ async function init() {
     });
     updateHomeComposition();
 
-    contactShadows=createContactShadows(models);
+    if(!ink)contactShadows=createContactShadows(models);
 
     bindSceneInput();
     layout(false);
@@ -622,8 +597,6 @@ async function init() {
     syncHomeLabelsToObjects();
 
     if(state==='home')renderer.compile(scene, camera);
-    syncContactShadows();
-    markStaticShadowsDirty();
     drawFrame({ reflection: true });
 
     // Expose only the complete warmed scene, then start the event-driven runtime.

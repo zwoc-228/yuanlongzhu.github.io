@@ -135,7 +135,6 @@ html[data-renderer=fallback] body.index #scene{display:none}
 
 .index.is-transitioning #category{clip-path:inset(calc((1 - var(--arrival,0))*100%) 0 0)}
 .index.is-transitioning :is(.model-dock span,.page-actions){visibility:hidden}
-.index:not(.is-transitioning) #scene canvas{filter:drop-shadow(0 1px 1px #1a2a3833)}
 .detail-open #category{visibility:hidden}
 
 /* The canvas handles pointer input. Keyboard focus traces the object footprint. */
