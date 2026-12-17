@@ -253,7 +253,7 @@ function startTransition(){
  floorReflection?.clear?.();
  document.documentElement.dataset.sceneReady='false';
  document.body.classList.add('is-transitioning');
- transition={started:null,duration:reduced?1:state==='index'?300:720,
+ transition={started:null,duration:reduced?1:state==='index'?540:770,
    from:models.map(m=>{
      const tilt=m.children[0].rotation;
      m.userData.velocity=[0,0,0];
@@ -275,11 +275,16 @@ function updateTransition(dt){
  models.forEach((m,i)=>{
    const a=transition.from[i],b=transition.to[i];
    const focus=i===selected&&state!=='index';
-   const fade=a.alpha===0&&transition.from.every(p=>p.alpha===0)?phase(0,.55):state==='index'?phase(0,1):entering?phase(0,.32):phase(.61,1);
-   const k=a.alpha===0?1:focus?phase(0,1):fade;
+   const k=focus?phase(0,1):phase(0,.83);
+   // Move unselected pieces beyond the camera frustum, preserving solid materials.
+   const travel=entering?phase(0,.68):phase(.22,1);
+   const out=state==='index'||transition.from.every(v=>!v.alpha)?0:(1-a.alpha)*(1-travel)+(1-b.alpha)*travel;
+   const mobile=innerWidth<=760;
+   const dx=mobile?0:(i>selected?1:-1)*out*17;
+   const dz=mobile?(i<selected?-1:1)*out*31:0;
    const mix=T.MathUtils.lerp;
    const arc=i!==1&&focus&&a.alpha===1?4*k*(1-k):0;
-   m.position.set(mix(a.x,b.x,k),mix(a.y,b.y,k)+arc*.22,mix(a.z,b.z,k)-arc*.42);
+   m.position.set(mix(a.x,b.x,k)+dx,mix(a.y,b.y,k)+arc*.22,mix(a.z,b.z,k)-arc*.42+dz);
    m.scale.setScalar(mix(a.s,b.s,k));
    m.rotation.y=mix(a.r,b.r,k);
    const tilt=m.children[0].rotation;
@@ -289,7 +294,8 @@ function updateTransition(dt){
    }
    tilt.x=a.pitch*(1-phase(0,.65))-.046*arc;
    tilt.z=a.roll*(1-phase(0,.65));
-   setPresence(m,mix(a.alpha,b.alpha,focus?phase(0,.55):fade));
+   if(t===1)m.position.set(b.x,b.y,b.z);
+   setPresence(m,t===1?b.alpha:Math.max(a.alpha,b.alpha));
  });
  syncContactShadows();
  markStaticShadowsDirty();
@@ -369,6 +375,12 @@ function openPreview(record){
 
 function navigate(s, i = selected, push = true) {
   const previous=state;
+  if(!reduced&&previous==='index'&&s!=='index'){
+    const layer=$('#category'),copy=layer.cloneNode(true);
+    copy.removeAttribute('id');copy.className='departing';copy.inert=true;
+    document.body.append(copy);copy.scrollTop=layer.scrollTop;
+    copy.animate([{clipPath:'inset(0 0 0 0 round 0px)'},{clipPath:'inset(100% 4% 0 4% round 36px)'}],{duration:490,easing:'cubic-bezier(.65,0,.26,1)'}).finished.finally(()=>copy.remove());
+  }
   if(s==='home'&&i===3)i=1;
   if(s===state && i===selected && !document.body.classList.contains('detail-open'))return;
   hideProjectDetail();
@@ -393,6 +405,11 @@ function navigate(s, i = selected, push = true) {
 }
 function readHash(push = false, immediate = false) {
   const h = location.hash.slice(1).split('/');
+  const legacy={'lagging-dam':'information-relays',atmosphere:'information-relays','echoes-of-history':'reimagine-everydayness','edited-narrative':'reimagine-everydayness',energy:'resource-paradox'};
+  if(Object.hasOwn(legacy,h[1])){
+    h[1]=legacy[h[1]];h[0]='architecture';
+    history.replaceState(null,'','#'+h.join('/'));
+  }
   const i = names.findIndex(x => x.toLowerCase() === h[0]);
   const all=h[0]==='work'||(history.state?.returnMode==='work'&&history.state?.caseId===h[1]);
   const nextState=all?'index':i<0?'home':(h[1]==='preview'||(history.state?.caseId&&history.state?.returnMode==='preview'))&&document.documentElement.dataset.renderer!=='fallback'?'preview':'index';

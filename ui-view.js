@@ -65,7 +65,7 @@ export function applyViewState({ state, selected, names, cats, statements = [], 
       const link=document.createElement('a');
       link.href='#'+names[selected].toLowerCase()+'/'+record.id;
       const meta=document.createElement('small');
-      meta.textContent=[record.location,record.year].filter(Boolean).join(' · ');
+      meta.textContent=record.cover?[record.location,record.year].filter(Boolean).join(' · '):'Portfolio preface';
       const label=document.createElement('span');
       label.textContent=record.title;
       link.append(label,meta);
@@ -113,18 +113,26 @@ export function renderIndex({ state, selected, filter, cats, titles, subs, onOpe
 
   el.scrollTop=0;
   document.querySelector('#category').scrollTop=0;
-  const groups=selected===3?[1,0,2]:[selected];
+  const groups=selected===3?[1,2,0]:[selected];
   for(const group of groups)PROJECT_RECORDS[group].forEach((record,i)=>{
     if(filter!=='All'&&filter!==record.type)return;
     const button=document.createElement('button');
     button.type='button';button.className='work';
     const image=document.createElement('img');
-    image.src=record.cover;
+    const frame=document.createElement('div');frame.className='frame';
+    button.dataset.id=record.id;
+    if(record.cover){
+      image.src=record.cover;image.style.objectPosition=record.focus;frame.append(image);
+    }else{
+      frame.classList.add('paper');frame.textContent='“As an architect, instead of falling into an excessive admiration for images, I choose to become a critic of the medium in this media age.”';
+    }
+    button.style.setProperty('--n',Math.min(4,wrap.childElementCount));
     image.alt='';image.decoding='async';image.loading=i<2?'eager':'lazy';
     const label=document.createElement('span');label.textContent=record.title;
     const meta=document.createElement('small');
     meta.textContent=[['Writing','Architecture','Research'][group],record.location,record.year].filter(Boolean).join(' · ');
-    button.append(image,label,meta);
+    const foot=document.createElement('div');foot.className='caption';
+    foot.append(label,meta);button.append(frame,foot);
     button.onclick=()=>{detailOpener=button;onOpen({...record,selected:group,index:i});};
     wrap.append(button);
   });
@@ -153,11 +161,12 @@ export function showProjectDetail(record) {
   card.hidden = false;
   card.scrollTop=0;
   document.body.classList.add('detail-open');
-  const lead=selected===1?record.hero:record.cover;
+  const lead=record.cover;
   const size=IMAGE_SIZES[lead];
   if(size)[img.width,img.height]=size;
-  img.src=lead;
-  document.querySelector('#detail-link').href=lead;
+  img.parentElement.hidden=!lead;
+  if(lead)img.src=lead;else img.removeAttribute('src');
+  if(lead)img.parentElement.href=lead;else img.parentElement.removeAttribute('href');
   img.alt = `${title} — project preview`;
   document.title=title+' — Yuanlong Zhu';
   heading.textContent = title;
@@ -165,11 +174,24 @@ export function showProjectDetail(record) {
   phrase.textContent=record.subtitle.charAt(0).toUpperCase()+record.subtitle.slice(1);
   heading.append(phrase);
   const next=document.querySelector('#next-work');
-  const group=PROJECT_RECORDS[selected],index=(record.index+1)%group.length;
+  const order=[1,2,0].flatMap(g=>PROJECT_RECORDS[g].map((r,index)=>({...r,selected:g,index})));
+  const group=order,index=(order.findIndex(r=>r.id===record.id)+1)%order.length;
   next.textContent=group[index].title+' →';
   next.setAttribute('aria-label','Next project: '+group[index].title);
-  next.onclick=()=>openCase({...group[index],selected,index});
-  kicker.textContent = [location,year].filter(Boolean).join(' · ');
+  next.onclick=()=>{
+    if(history.state?.returnMode!=='work'&&group[index].selected!==selected){
+      const local=PROJECT_RECORDS[selected];
+      if(local.length===1)return document.querySelector('#detail-close').click();
+      return openCase({...local[0],selected,index:0});
+    }
+    openCase(group[index]);
+  };
+  if(history.state?.returnMode!=='work'&&group[index].selected!==selected){
+    const local=PROJECT_RECORDS[selected];
+    next.textContent=local.length===1?'← Back':local[0].title+' →';
+    next.setAttribute('aria-label',next.textContent);
+  }
+  kicker.textContent = [location||'Yuanlong Zhu',year].filter(Boolean).join(' · ');
   card.querySelector('.project-credits').open=false;
   categoryNode.textContent = [credit,instructors&&'Instructor: '+instructors].filter(Boolean).join(' · ');
   yearNode.textContent = source;
@@ -179,22 +201,43 @@ export function showProjectDetail(record) {
     return p;
   }));
   const plates=document.querySelector('#project-plates');plates.replaceChildren();
-  const sequence=gallery;
-  for(const item of sequence){
-    if(item.image===lead)continue;
-    const figure=document.createElement('figure');const image=document.createElement('img');image.src=item.image;const size=IMAGE_SIZES[item.image];if(size){image.width=size[0];image.height=size[1];}if(size&&size[1]>size[0])figure.className='portrait';image.alt=item.caption;image.loading='lazy';image.decoding='async';const zoom=document.createElement('a');zoom.href=item.image;zoom.target='_blank';zoom.rel='noopener';zoom.setAttribute('aria-label','Open full-resolution image: '+item.caption);zoom.append(image);figure.append(zoom);plates.append(figure);}
-  img.alt=title;
-
-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    for(const [node,delay] of [[heading,65],[img,130]]){
-      node.getAnimations().forEach(a=>a.cancel());
-      node.animate([{opacity:0},{opacity:1}],
-        {duration:280,delay,fill:'backwards',easing:'cubic-bezier(.2,.75,.2,1)'});
+  for(const chapter of record.chapters){
+    const section=document.createElement('section');
+    const prose=document.createElement('div');prose.className='prose';
+    const h=document.createElement('h3');h.textContent=chapter.title;prose.append(h);
+    for(const str of chapter.copy.split('\n\n')){
+      const paragraph=document.createElement('p');paragraph.textContent=str;prose.append(paragraph);
     }
+    const spread=document.createElement('div');spread.className='spread';
+    if(chapter.images.length===1){
+      const [w,h]=IMAGE_SIZES[chapter.images[0].image];
+      if(h>w*.95)section.className='diptych';
+    }
+    for(const item of chapter.images){
+      const fig=document.createElement('figure'),link=document.createElement('a'),photo=document.createElement('img');
+      [photo.width,photo.height]=IMAGE_SIZES[item.image];
+      photo.alt=item.caption;photo.loading='lazy';photo.decoding='async';photo.src=item.image;
+      link.href=item.image;link.target='_blank';link.rel='noopener';link.append(photo);
+      const cap=document.createElement('figcaption');cap.textContent=item.caption;
+      fig.append(link,cap);spread.append(fig);
+    }
+    section.append(prose);if(spread.childElementCount)section.append(spread);plates.append(section);
   }
+  card.getAnimations().forEach(a=>a.cancel());
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const from=card.dataset.current&&!card.inert&&card.dataset.current!==record.id&&card.dataset.active==='yes'?'inset(0 0 0 100% round 26px)':originMask();
+    card.animate([{clipPath:from},{clipPath:fullMask}],{duration:580,easing:'cubic-bezier(.22,.76,.18,1)'});
+  }
+  card.dataset.current=record.id;card.dataset.active='yes';
   detailEnterTimer = setTimeout(() => { if (!card.hidden) {card.dataset.phase = 'ready';document.querySelector('#detail-close')?.focus({preventScroll:true});} }, 16);
 }
 
+const fullMask='inset(0px 0px 0px 0px round 0px)';
+function originMask(){
+ const rect=detailOpener?.getBoundingClientRect();
+ if(!rect||rect.width===0||rect.bottom<=0||rect.top>=innerHeight)return 'inset(100% 3% 0 3% round 32px)';
+ return 'inset('+[rect.top,innerWidth-rect.right,innerHeight-rect.bottom,rect.left].map(x=>Math.max(x,0)+'px').join(' ')+' round 26px)';
+}
 export function hideProjectDetail() {
   const card = document.querySelector('#detail-card');
   if (!card || card.hidden) return;
@@ -207,7 +250,11 @@ export function hideProjectDetail() {
   card.dataset.phase = 'exit';
   document.body.classList.remove('detail-open');
   detailOpener?.focus({preventScroll:true});
-  detailExitTimer = setTimeout(() => { card.hidden = true; card.dataset.phase = 'idle'; }, 170);
+  card.dataset.active='no';
+  card.getAnimations().forEach(a=>a.cancel());
+  const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:420;
+  if(duration)card.animate([{clipPath:fullMask},{clipPath:originMask()}],{duration,easing:'cubic-bezier(.55,0,.25,1)',fill:'forwards'});
+  detailExitTimer = setTimeout(() => { card.hidden = true; card.dataset.phase = 'idle'; }, duration);
 }
 
 export function showInfo(title, text) {
