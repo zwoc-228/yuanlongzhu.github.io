@@ -131,3 +131,24 @@ for(const width of [390,1440,2048]){
 }
 assert(Math.abs(blocks[2].min.x-blocks[0].max.x-.24)<1e-5);
 assert(Math.abs(blocks[1].min.z-blocks[0].max.z-.40)<1e-5);
+for(const root of flat){
+ root.traverse(m=>{
+  if(!m.isMesh)return;
+  const normals=m.geometry.attributes.normal;
+  assert(normals.count>100);
+  assert([...normals.array].every(Number.isFinite));
+  assert(!m.castShadow);
+ });
+}
+for(const [w,h] of [[390,844],[1363,936],[2048,990]]){
+ const current=homePose(1,w,h);
+ assert(current.z<(w<=760?7.18:.56));
+ assert.equal(current.x,0);
+ assert.equal(current.r,0);
+ for(const t of [0,.5,1]){
+   ink.update(t,1,w,h);
+   const uniforms=ink.groups[1].children[0].children[0].material.uniforms;
+   assert(Math.abs(uniforms.pixel.value.x*w-uniforms.pixel.value.y*h)<1e-6);
+ }
+}
+console.log('PASS: rounded ink surfaces, uniform contour width and raised central composition.');

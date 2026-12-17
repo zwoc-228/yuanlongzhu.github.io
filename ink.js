@@ -1,70 +1,140 @@
 import * as T from './assets/three.module.js';
+import {RoundedBoxGeometry} from './assets/RoundedBoxGeometry.js';
 
-// Flat printed faces. Screen derivatives measure distance to each edge in
-// pixels, so the contour stays legible as the camera turns into plan view.
-function inkMaterial(color,weight,detail=0){
+// Thin boards and sheets need a larger plan radius than their thickness.
+function rounded(w,h,d,r){
+ const sourceHeight=Math.max(h,2.15*r);
+ const geo=new RoundedBoxGeometry(w,sourceHeight,d,6,r);
+ geo.scale(1,h/sourceHeight,1);
+ return geo;
+}
+
+// A back-facing shell traces only the silhouette. Expand in screen pixels
+// so lines stay consistent during the perspective-to-plan transition.
+function silhouette(pixel){
+ return new T.ShaderMaterial({
+  side:T.BackSide,toneMapped:false,uniforms:{pixel},
+  vertexShader:`
+   uniform vec2 pixel;
+   void main(){
+     vec4 clip=projectionMatrix*modelViewMatrix*vec4(position,1.);
+     vec3 n=normalize(normalMatrix*normal);
+     clip.xy+=n.xy*pixel*clip.w;
+     gl_Position=clip;
+   }`,
+  fragmentShader:`
+   void main(){
+     gl_FragColor=vec4(.012,.021,.035,1.);
+     #include <colorspace_fragment>
+   }`
+ });
+}
+
+function faceMaterial(color,w,h,d,r,kind,detail){
  return new T.ShaderMaterial({
   toneMapped:false,
-  uniforms:{paper:{value:new T.Color(color)},weight,detail:{value:detail}},
+  uniforms:{paper:{value:new T.Color(color)},size:{value:new T.Vector3(w,h,d)},radius:{value:r},kind:{value:kind},detail},
   vertexShader:`
-   varying vec2 coords;
-   varying vec3 face;
+   varying vec3 p,n;
    void main(){
-     coords=uv;
-     face=normal;
+     p=position;n=normal;
      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
    }`,
   fragmentShader:`
-   uniform vec3 paper;
-   uniform float weight,detail;
-   varying vec2 coords;
-   varying vec3 face;
+   varying vec3 p,n;
+   uniform vec3 paper,size;
+   uniform float radius,kind,detail;
+   float stroke(float x,float width){
+     float px=max(fwidth(x),.00001);
+     return 1.-smoothstep(max(0.,width-.48),width+.48,abs(x)/px);
+   }
+   float border(vec2 q,vec2 halfSize,float r){
+     vec2 a=abs(q)-halfSize+r;
+     return length(max(a,0.))+min(max(a.x,a.y),0.)-r;
+   }
    void main(){
-     vec2 px=max(sqrt(dFdx(coords)*dFdx(coords)+dFdy(coords)*dFdy(coords)),vec2(.00001));
-     vec2 dist=min(coords,1.-coords)/px;
-     float edge=min(dist.x,dist.y);
-     float line=1.-smoothstep(weight-.55,weight+.55,edge);
-     vec3 ink=vec3(.012,.017,.026);
-     float band=face.y>.5?1.:(abs(face.x)>.5?.61:.81);
-     vec3 fill=paper*band;
-     if(detail==1. && face.y>.5){
-       float crease=abs(coords.x-.055)/px.x;
-       fill=mix(fill,ink,.45*(1.-smoothstep(.15,.95,crease))*smoothstep(55.,120.,1./px.x));
+     vec3 N=normalize(n);
+     vec3 ink=vec3(.012,.021,.035);
+     float top=smoothstep(.53,.87,N.y);
+     float side=smoothstep(.56,.85,abs(N.x));
+     vec3 fill=paper*mix(.78-.15*side,1.,top);
+     float rim=border(p.xz,size.xz*.5,radius);
+     float edge=stroke(rim+radius*.55,.54)*top;
+     float line=0.;
+     float x=p.x+size.x*.5;
+     float z=p.z+size.z*.5;
+     if(kind==1.){
+       float joint=stroke(x-.158,.53)+.35*stroke(x-.19,.35);
+       line=joint*top;
+       fill=mix(fill,vec3(1.),.24*top*stroke(x-.172,.6));
+       fill*=1.-.12*(1.-smoothstep(.10,.155,x))*top;
      }
-     if(detail==2. && abs(face.z)>.5){
-       float ruled=abs(fract(coords.y*4.)-.5)/(px.y*4.);
-       fill=mix(fill,ink,.32*(1.-smoothstep(.18,.85,ruled))*smoothstep(10.,22.,1./px.y));
+     if(kind==2.){
+       float leaf=p.y*28.;
+       float ruled=1.-smoothstep(.02,.15,abs(fract(leaf)-.5));
+       line=ruled*(1.-top)*.56;
      }
-     gl_FragColor=vec4(mix(fill,ink,line),1.);
+     if(kind>=3. && kind<=6.){
+       float seam=stroke(p.y-size.y*.5+.097,.43);
+       line=seam*(1.-top)*.57;
+       float bevel=stroke(rim+.078,.47)*top;
+       fill=mix(fill,vec3(1.),.34*bevel);
+       if(kind==4.){
+         float hatch=(p.x-p.y)*22.;
+         float cut=1.-smoothstep(.03,.21,abs(fract(hatch)-.5));
+         fill=mix(fill,vec3(.46,.64,.87),.17*cut*(1.-top)*detail);
+       }
+       if(kind==5.){
+         float stripe=smoothstep(.51,.52,x+.42*z)-smoothstep(.62,.63,x+.42*z);
+         fill=mix(fill,vec3(1.),(.12+.26*stripe)*top);
+       }
+     }
+     if(kind==7.){
+       float fold=size.x-x+size.z-z-.235;
+       fill=mix(fill,vec3(.76,.83,.90),1.-smoothstep(-.008,.008,fold));
+       line=stroke(fold,.64);
+     }
+     gl_FragColor=vec4(mix(fill,ink,clamp((edge*.82+line)*detail,0.,1.)),1.);
      #include <colorspace_fragment>
    }`
  });
 }
 
 export function createInkModels(){
- const weight={value:1};
+ const pixel={value:new T.Vector2()},detail={value:1};
+ const outline=silhouette(pixel);
  const book=new T.Group(),blocks=new T.Group(),sheets=new T.Group();
- function box(group,name,color,w,h,d,x,y,z,detail=0){
-   const part=new T.Mesh(new T.BoxGeometry(w,h,d),inkMaterial(color,weight,detail));
-   part.name=name;
-   part.position.set(x,y+h/2,z);
-   group.add(part);
-   return part;
+ function part(group,name,color,w,h,d,x,y,z,r,kind=0){
+   const geometry=rounded(w,h,d,r);
+   const mesh=new T.Mesh(geometry,faceMaterial(color,w,h,d,r,kind,detail));
+   mesh.name=name;
+   mesh.position.set(x,y+h/2,z);
+   const shell=new T.Mesh(geometry,outline);
+   shell.raycast=()=>{};
+   mesh.add(shell);
+   group.add(mesh);
+   return mesh;
  }
- box(book,'Board',0xff6312,2.42,.032,3.24,0,0,0);
- box(book,'Pages',0xfff9ed,2.29,.239,3.136,-.012,.043,0,2);
- box(book,'Spine',0xff6414,.062,.255,3.24,-1.179,.032,0);
- const cover=box(book,'Cover',0xff6713,2.42,.032,3.24,-1.21,.282,0,1);
- cover.geometry.translate(1.21,0,0);
- book.userData.hinge=cover;
- box(blocks,'Chalk',0xfff7e9,1.09,1.32,1.39,-.665,.002,-.895);
- box(blocks,'Steel',0x335683,1.09,.955,1.39,-.665,.002,.895);
- box(blocks,'Mist',0xa4dce4,1.09,.67,1.39,.665,.002,-.895);
- box(blocks,'Silver',0xced5db,1.09,.30,1.39,.665,.002,.895);
- box(sheets,'Sheet',0xe3ebf2,2.44,.009,3.16,-.09,.002,-.09).rotation.y=-.042;
- box(sheets,'Sheet',0xffffff,2.44,.009,3.16,.09,.026,.09).rotation.y=.042;
+ part(book,'Board',0xff6410,2.42,.035,3.24,0,0,0,.114);
+ part(book,'Pages',0xfffbf2,2.29,.239,3.136,-.012,.043,0,.082,2);
+ part(book,'Spine',0xff6414,.126,.30,3.224,-1.152,.008,0,.061);
+ const cover=part(book,'Cover',0xff6713,2.42,.035,3.24,0,.282,0,.114,1);
+ const hinge=new T.Group();
+ hinge.position.set(-1.15,.3,0);
+ book.add(hinge);
+ hinge.add(cover);
+ cover.position.sub(hinge.position);
+ book.userData.hinge=hinge;
+ part(blocks,'Chalk',0xfff7e9,1.09,1.32,1.39,-.665,.002,-.895,.084,3);
+ part(blocks,'Steel',0x335683,1.09,.955,1.39,-.665,.002,.895,.084,4);
+ part(blocks,'Mist',0xa4dce4,1.09,.67,1.39,.665,.002,-.895,.084,5);
+ part(blocks,'Silver',0xced5db,1.09,.30,1.39,.665,.002,.895,.084,6);
+ part(sheets,'Sheet',0xe3ebf2,2.44,.012,3.16,-.09,.002,-.09,.055).rotation.y=-.042;
+ part(sheets,'Sheet',0xffffff,2.44,.012,3.16,.09,.034,.09,.055,7).rotation.y=.042;
  const groups=[book,blocks,sheets];
- return {groups,update(amount,dpr){
-   weight.value=dpr*(1.34-.78*amount);
+ return {groups,update(amount,dpr,width=innerWidth,height=innerHeight){
+   const span=2*(1.38-.64*amount);
+   pixel.value.set(span/width,span/height);
+   detail.value=1-T.MathUtils.smoothstep(amount,.5,.96);
  }};
 }
