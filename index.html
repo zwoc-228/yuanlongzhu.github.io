@@ -16,19 +16,16 @@
   <div id="failure" hidden role="status">Interactive 3D could not load on this device. You can still explore the categories below.</div>
 
   <header class="site-header">
-    <nav aria-label="Primary"><button id="archive">Work</button><button id="brand" aria-label="Return to home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9"/></svg></button><button data-dialog="about">Info</button></nav>
+    <button id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false"></button>
+    <nav id="menu" aria-label="Main" inert>
+      <button id="archive">Work</button>
+      <button id="brand" hidden>Home</button>
+      <button data-dialog="about">Info</button>
+    </nav>
   </header>
+  <button id="section-back" hidden>← Back</button>
+
   <div class="home-print" aria-hidden="true"></div>
-  <aside class="studio-controls" aria-label="Studio lighting"><button id="studio-time-toggle" class="studio-time-toggle" type="button" aria-haspopup="dialog" aria-controls="studio-time-panel" aria-expanded="false"><span class="time-icon" aria-hidden="true">◐</span><span id="studio-time-short">Local</span></button>    <div id="studio-time-panel" class="studio-time-panel" hidden>
-      <div class="studio-time-heading"><span>Studio light</span><output id="studio-time-readout">12:00</output></div>
-      <select id="studio-timezone" hidden aria-label="Device timezone"><option value="local">Device timezone</option></select>
-      <label for="studio-time-range">Time</label>
-      <input id="studio-time-range" type="range" min="0" max="23.75" step=".25" value="12">
-      <div class="studio-time-actions"><button id="studio-time-auto" type="button" aria-pressed="true">Live local time</button></div>
-    </div></aside>
-
-
-
   <main>
     <div id="home-labels" class="home-labels" aria-label="Portfolio categories">
       <button data-category="0" class="object-label object-label--writing">
@@ -44,7 +41,7 @@
 
     <section id="category" hidden>
       <aside class="category-panel liquid-panel-dom">
-        <h1 id="category-title"></h1><nav id="sections" aria-label="Sections"><button data-section="0">Writing</button><button data-section="1">Architecture</button><button data-section="2">Research</button></nav>
+        <h1 id="category-title"></h1><nav id="sections" aria-label="Sections"><button data-section="3">All</button><button data-section="0">Writing</button><button data-section="1">Architecture</button><button data-section="2">Research</button></nav>
         <nav id="preview-works" aria-labelledby="category-title"></nav>
         <div id="filters"></div>
         <div class="category-actions">
@@ -53,18 +50,18 @@
         </div>
       </aside>
       <div id="index-content" class="index-content liquid-panel-dom"></div>
-      <aside id="detail-card" class="detail-card" hidden aria-live="polite">
-        <button id="detail-close" class="detail-close" type="button" aria-label="Close project detail">← Back</button>
-        <a id="detail-link" target="_blank" rel="noopener"><img id="detail-image" alt=""></a>
+    </section>
+      <article id="detail-card" class="detail-card" hidden aria-live="polite">
+        <button id="detail-close" class="detail-close" type="button" aria-label="Back to works">← Back</button>
         <div class="detail-copy">
           <small id="detail-kicker"></small>
           <h2 id="detail-title"></h2>
-          <p id="detail-text"></p>
+          <div id="detail-text"></div>
           <details class="project-credits"><summary>Project details</summary><div class="detail-meta"><span id="detail-category"></span><span id="detail-year"></span></div></details>
         </div>
+        <a id="detail-link" target="_blank" rel="noopener"><img id="detail-image" alt=""></a>
         <div id="project-plates" class="project-plates"></div><button id="next-work"></button>
-      </aside>
-    </section>
+      </article>
   </main>
 
 

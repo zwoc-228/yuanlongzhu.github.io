@@ -28,7 +28,7 @@ let selected = 1;
 let filter = 'All';
 let renderer, scene, camera, floorReflection, runtime, uiReflectionProxies;
 let liquidHeader, liquidPanels, ground, hemisphereLight, fillLight;
-let studioHour = 12, studioTimeAuto = true, studioTimezone = 'local', studioClockTimer = 0, studioTimeCommitTimer = 0;
+let studioHour = 12;
 let models = [], home = [], homeHitBoxes = [], homeHeaderBoxes = [], contactShadows = null;
 let keyLight, keyCompanionLight;
 let transition = null;
@@ -52,21 +52,6 @@ function drawFrame({ reflection = false } = {}) {
 function markKeyShadowDirty() { if (keyLight) keyLight.shadow.needsUpdate = true; }
 function markStaticShadowsDirty() { markKeyShadowDirty(); }
 
-
-function hourInTimezone(zone='local'){
-  if(zone==='local') return new Date().getHours()+new Date().getMinutes()/60;
-  try{
-    const parts=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
-    const values=Object.fromEntries(parts.map(p=>[p.type,p.value]));
-    return Number(values.hour)+(Number(values.minute)||0)/60;
-  }catch{return new Date().getHours()+new Date().getMinutes()/60;}
-}
-
-function formatStudioHour(hour){
-  const total=Math.round((((hour%24)+24)%24)*60);
-  const h=Math.floor(total/60)%24,m=total%60;
-  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
-}
 
 function applyStudioTime(nextHour,{refreshShadow=true}={}){
   studioHour=((Number(nextHour)||0)%24+24)%24;
@@ -105,12 +90,6 @@ function applyStudioTime(nextHour,{refreshShadow=true}={}){
     hemisphereLight.intensity=daylight?.28:.24;
   }
   document.documentElement.style.setProperty('--studio-edge',daylight?'rgba(255,255,255,.82)':'rgba(225,232,246,.68)');
-  const range=$('#studio-time-range'),readout=$('#studio-time-readout'),short=$('#studio-time-short'),icon=document.querySelector('.time-icon');
-  if(range&&!range.matches(':active')) range.value=String(studioHour);
-  if(readout) readout.value=formatStudioHour(studioHour);
-  if(short) short.textContent=daylight?'Sun':'Moon';
-  if(icon) icon.textContent=daylight?'☼':'☾';
-
   if(refreshShadow&&keyLight){
     markStaticShadowsDirty();
     floorReflection?.clear?.();
@@ -118,55 +97,13 @@ function applyStudioTime(nextHour,{refreshShadow=true}={}){
   }
 }
 
+function localHour(){
+  const now=new Date();
+  return now.getHours()+now.getMinutes()/60;
+}
 function syncAutomaticStudioTime(){
-  if(!studioTimeAuto)return;
-  applyStudioTime(hourInTimezone(studioTimezone));
+  if(!document.hidden)applyStudioTime(localHour());
 }
-
-function bindStudioTimeUI(){
-  const toggle=$('#studio-time-toggle'),panel=$('#studio-time-panel'),range=$('#studio-time-range');
-  const zone=$('#studio-timezone'),auto=$('#studio-time-auto');
-  if(!toggle||!panel||!range||!zone||!auto)return;
-
-  toggle.onclick=e=>{
-    e.stopPropagation();
-    const open=panel.hidden;
-    panel.hidden=!open;
-    toggle.setAttribute('aria-expanded',String(open));
-    toggle.closest('.studio-controls')?.classList.toggle('time-open',open);
-  };
-  panel.onclick=e=>e.stopPropagation();
-  document.addEventListener('click',()=>{
-    panel.hidden=true;
-    toggle.setAttribute('aria-expanded','false');
-    toggle.closest('.studio-controls')?.classList.remove('time-open');
-  });
-  zone.onchange=()=>{
-    studioTimezone=zone.value;
-    studioTimeAuto=true;
-    auto.setAttribute('aria-pressed','true');
-    auto.textContent=zone.value==='local'?'Live local time':'Live location time';
-    syncAutomaticStudioTime();
-  };
-  range.oninput=()=>{
-    studioTimeAuto=false;
-    auto.setAttribute('aria-pressed','false');
-    auto.textContent='Use live time';
-    clearTimeout(studioTimeCommitTimer);
-    applyStudioTime(Number(range.value),{refreshShadow:false});
-    runtime?.request(FRAME_RENDER);
-    studioTimeCommitTimer=window.setTimeout(()=>applyStudioTime(Number(range.value)),90);
-  };
-  auto.onclick=()=>{
-    studioTimeAuto=true;
-    auto.setAttribute('aria-pressed','true');
-    auto.textContent=zone.value==='local'?'Live local time':'Live location time';
-    syncAutomaticStudioTime();
-  };
-  studioClockTimer=window.setInterval(syncAutomaticStudioTime,60000);
-}
-
-
 
 function getProjectedScreenBox(box) {
   if (!camera || !box) return null;
@@ -252,6 +189,12 @@ function updateLift(dt){
      }else{obj[key]=target+next;active=true}
      moved=true;
    }
+   if(index===1){
+     const block=m.children[0].getObjectByName('Steel');
+     block.userData.baseY??=block.position.y;
+     follow(block.position,'y',0,block.userData.baseY+(over?.105:0),17);
+     continue;
+   }
    follow(m.position,'y',0,over?.115:0,over?19:15);
    follow(tilt,'x',1,over?-.032*aimY:0,over?17:21);
    follow(tilt,'z',2,over?.036*aimX:0,over?17:21);
@@ -314,7 +257,7 @@ function startTransition(){
    from:models.map(m=>{
      const tilt=m.children[0].rotation;
      m.userData.velocity=[0,0,0];
-     return {x:m.position.x,y:m.position.y,z:m.position.z,s:m.scale.x,r:m.rotation.y,
+     return {blockY:m.children[0].getObjectByName("Steel")?.position.y,x:m.position.x,y:m.position.y,z:m.position.z,s:m.scale.x,r:m.rotation.y,
        pitch:tilt.x,roll:tilt.z,alpha:m.userData.presence??1};
    }),to:getTargets()};
  runtime?.request(FRAME_RENDER|FRAME_ACTIVE);
@@ -335,11 +278,15 @@ function updateTransition(dt){
    const fade=a.alpha===0&&transition.from.every(p=>p.alpha===0)?phase(0,.55):state==='index'?phase(0,1):entering?phase(0,.32):phase(.61,1);
    const k=a.alpha===0?1:focus?phase(0,1):fade;
    const mix=T.MathUtils.lerp;
-   const arc=focus&&a.alpha===1?4*k*(1-k):0;
+   const arc=i!==1&&focus&&a.alpha===1?4*k*(1-k):0;
    m.position.set(mix(a.x,b.x,k),mix(a.y,b.y,k)+arc*.22,mix(a.z,b.z,k)-arc*.42);
    m.scale.setScalar(mix(a.s,b.s,k));
    m.rotation.y=mix(a.r,b.r,k);
    const tilt=m.children[0].rotation;
+   if(a.blockY!=null){
+     const block=m.children[0].getObjectByName('Steel');
+     block.position.y=mix(a.blockY,block.userData.baseY??a.blockY,phase(0,.48));
+   }
    tilt.x=a.pitch*(1-phase(0,.65))-.046*arc;
    tilt.z=a.roll*(1-phase(0,.65));
    setPresence(m,mix(a.alpha,b.alpha,focus?phase(0,.55):fade));
@@ -416,14 +363,13 @@ function settleModels(){
   });
   syncContactShadows();
 }
-let lastProject=null;
 function openPreview(record){
-  lastProject=record.id;
   openCase(record);
 }
 
 function navigate(s, i = selected, push = true) {
   const previous=state;
+  if(s==='home'&&i===3)i=1;
   if(s===state && i===selected && !document.body.classList.contains('detail-open'))return;
   hideProjectDetail();
   if(s==='preview' && document.documentElement.dataset.renderer==='fallback')s='index';
@@ -435,20 +381,12 @@ function navigate(s, i = selected, push = true) {
   applyViewState({ state, selected, names, cats, statements, filter, onFilter: handleFilter, onPreviewOpen: openPreview });
   drawIndex();
   setTimeout(syncPanelFloorReflection, 16);
-  if (push) history.pushState({ state, selected }, '', state === 'home' ? '#home' : '#' + names[i].toLowerCase() + '/' + state);
+  if (push) history.pushState({ state, selected, origin:previous }, '', state === 'home' ? '#home' : i===3?'#work':'#' + names[i].toLowerCase() + '/' + state);
   if(models.length&&runtime&&contactShadows&&!(previous==='index'&&state==='index')){
-    if(previous==='index' && state!=='index'){
-      document.querySelector('#scene').animate?.([{opacity:0},{opacity:1}],{duration:reduced?0:340});
-    }
     startTransition();
   }
-  if(state==='home')lastProject=null;
   if(state==='preview'){
-    const links=[...document.querySelectorAll('#preview-works a')];
-    const target=links.find(a=>a.hash.endsWith('/'+lastProject))||links[0];
-    target?.focus({preventScroll:true});
-    target?.scrollIntoView({block:'nearest'});
-    lastProject=null;
+    $('#preview-works a')?.focus({preventScroll:true});
   }
   else if(state==='index')$('#sections button[aria-pressed=true]')?.focus({preventScroll:true});
   else if(previous==='preview')document.querySelectorAll('[data-category]')[i]?.focus({preventScroll:true});
@@ -456,12 +394,13 @@ function navigate(s, i = selected, push = true) {
 function readHash(push = false, immediate = false) {
   const h = location.hash.slice(1).split('/');
   const i = names.findIndex(x => x.toLowerCase() === h[0]);
-  const nextState=i<0?'home':(h[1]==='preview'||(history.state?.caseId&&history.state?.returnMode==='preview'))&&document.documentElement.dataset.renderer!=='fallback'?'preview':'index';
+  const all=h[0]==='work'||(history.state?.returnMode==='work'&&history.state?.caseId===h[1]);
+  const nextState=all?'index':i<0?'home':(h[1]==='preview'||(history.state?.caseId&&history.state?.returnMode==='preview'))&&document.documentElement.dataset.renderer!=='fallback'?'preview':'index';
   const index=PROJECT_RECORDS[i]?.findIndex(r=>r.id===h[1])??-1;
   const open=()=>{if(index>=0)showProjectDetail({...PROJECT_RECORDS[i][index],selected:i,index})};
-  const nextSelected = i<0?selected:i;
+  const nextSelected = all?3:i<0?(selected===3?1:selected):i;
   if (!immediate) {
-    if(state==='index'&&nextState==='index'&&selected===i){
+    if(state===nextState&&selected===nextSelected){
       if(index<0)hideProjectDetail();else open();
       return;
     }
@@ -493,7 +432,9 @@ function readHash(push = false, immediate = false) {
 }
 
 function bindUI() {
-  bindStudioTimeUI();
+  setInterval(syncAutomaticStudioTime,60000);
+  document.addEventListener('visibilitychange',syncAutomaticStudioTime);
+  history.scrollRestoration='manual';
   const print=document.querySelector('.home-print');
   document.querySelectorAll('.object-label').forEach((b,i)=>{
     const pick=()=>print.dataset.focus=i;
@@ -504,19 +445,29 @@ function bindUI() {
     b.addEventListener('pointerleave',()=>hoverModel(-1));
     b.addEventListener('focus',pick);
   });
-  $('#brand').onclick = () => navigate('home');
+  $('#brand').onclick=()=>navigate('home');
   $('#archive').onclick=()=>{
-    if(document.body.classList.contains('detail-open'))exitCase();
-    else if(state==='index')document.querySelector('#category').scrollTop=0;
-    else navigate('index',state==='preview'?selected:1);
+    if(state==='index'&&selected===3&&document.body.classList.contains('detail-open'))return exitCase();
+    navigate('index',3);
+    $('#category').scrollTop=0;
+  };
+  $('#section-back').onclick=()=>{
+    if(history.state?.origin)return goBack();
+    navigate('home');
   };
   document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>navigate('index',+b.dataset.section));
   $('#enter').onclick = () => navigate('index');
 
   document.querySelectorAll('[data-category]').forEach(b => b.onclick = () => navigate('preview', +b.dataset.category));
   $('.close').onclick = () => $('#info').close();
+  let pending=false;
+  function goBack(){
+    if(pending)return;
+    pending=true;
+    history.back();
+  }
   function exitCase(){
-    if(history.state?.caseId){history.back();return}
+    if(history.state?.caseId&&history.state?.returnMode){goBack();return}
     history.replaceState({state,selected},'', '#'+names[selected].toLowerCase()+'/index');
     hideProjectDetail();
   }
@@ -524,16 +475,28 @@ function bindUI() {
   $('#info').addEventListener('click', e => { if (e.target === $('#info')) $('#info').close(); });
   document.querySelectorAll('[data-dialog]').forEach(b => b.onclick = () => showInfo(b.dataset.dialog === 'about' ? 'Yuanlong Zhu' : 'Contact', b.dataset.dialog === 'about' ? 'Architecture, writing and research, 2021–2023.' : 'linkedin.com/in/yuanlongzhu'));
   window.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || $('#info').open || document.querySelector('.viewer').open) return;
+    if (e.defaultPrevented || e.key !== 'Escape' || $('#info').open || document.querySelector('.viewer').open) return;
     if (document.body.classList.contains('detail-open')) { exitCase(); setTimeout(syncPanelFloorReflection, 190); runtime?.request(FRAME_RENDER); return; }
-    navigate('home');
+    if(state!=='home')$('#section-back').click();
   });
-  window.addEventListener('popstate', () => readHash(false));
+  window.addEventListener('popstate', () => {
+    pending=false;
+    if($('.viewer')?.open)$('.viewer').close();
+    if($('#info').open)$('#info').close();
+    readHash(false);
+  });
 
 }
 
 function bindSceneInput() {
   const canvas=renderer.domElement;
+  const panel=$('#category');
+  panel.addEventListener('click',e=>{
+    if(e.target===panel&&state==='preview'&&!transition&&pickModel(e)>=0)navigate('index',selected);
+  });
+  panel.addEventListener('pointermove',e=>{
+    panel.style.cursor=state==='preview'&&!transition&&e.target===panel&&pickModel(e)>=0?'pointer':'';
+  });
   canvas.addEventListener('pointermove',e=>{
     if(transition||state==='index'||e.pointerType==='touch'||!pointerHover.matches)return;
     const index=pickModel(e);
@@ -544,7 +507,7 @@ function bindSceneInput() {
   for(const event of ['pointerleave','pointercancel'])canvas.addEventListener(event,leave);
   window.addEventListener('blur',leave);
   canvas.addEventListener('click',e=>{
-    if(state==='index'||transition)return;
+    if(state==='index'||transition||document.body.classList.contains('detail-open'))return;
     const bestIndex=pickModel(e);
     if(bestIndex<0)return;
     if(state==='preview')navigate('index',selected);
@@ -584,7 +547,7 @@ async function init() {
   try {
     bindUI();
     initUIMotion();
-    if(!location.hash.endsWith('/preview')&&names.some(name=>location.hash.startsWith('#'+name.toLowerCase()+'/'))){
+    if(location.hash==='#work'||!location.hash.endsWith('/preview')&&names.some(name=>location.hash.startsWith('#'+name.toLowerCase()+'/'))){
       readHash(false);
       document.documentElement.dataset.boot='ready';
     }
@@ -614,7 +577,7 @@ async function init() {
     const loader = new T.TextureLoader();
     const deskMetalNormal=await loadTexture(loader, DESK_NORMAL,18);
 
-    studioHour=hourInTimezone(studioTimezone);
+    studioHour=localHour();
     ground=createStudioBackdrop({
       normalMap:deskMetalNormal,
       environment:scene.environment,

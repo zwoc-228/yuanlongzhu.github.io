@@ -53,14 +53,16 @@ const advance=new Function('T','models','reduced','hoveredModel',`
  for(let i=0;i<80;i++)if(!updateLift(1/60))return true;
  return false;
 `);
-const groups=createModels();
+const groups=createModels().map(m=>new T.Group().add(m));
+const pieces=groups[1].children[0].children.map(m=>[m,m.position.y]);
 for(const selected of [0,1,2,-1]){
  assert(advance(T,groups,false,selected));
+ for(const [m,y] of pieces)assert.equal(m.position.y,y+(m.name==='Steel'&&selected===1?.105:0));
  groups.forEach((g,i)=>{
-   assert.equal(g.children[0].rotation.z,i===selected?.036*.8:0);
-   assert.equal(g.children[0].rotation.x,i===selected?.032*.6:0);
+   assert.equal(g.children[0].rotation.z,i===selected&&i!==1?.036*.8:0);
+   assert.equal(g.children[0].rotation.x,i===selected&&i!==1?.032*.6:0);
  });
- groups.forEach((g,i)=>assert.equal(g.position.y,i===selected?.115:0));
+ groups.forEach((g,i)=>assert.equal(g.position.y,i===selected&&i!==1?.115:0));
 }
 assert(advance(T,groups,true,1));
 assert(groups.every(g=>g.position.y===0));

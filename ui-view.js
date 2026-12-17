@@ -8,6 +8,9 @@ export function applyViewState({ state, selected, names, cats, statements = [], 
   document.body.classList.remove('home','preview','index');
   document.body.classList.add(state);
 
+  const brand=document.querySelector('#brand');
+  brand.hidden=state==='home';
+  document.querySelector('#section-back').hidden=state==='home';
   const homeLabels = document.querySelector('#home-labels');
   const footer = document.querySelector('footer');
   const category = document.querySelector('#category');
@@ -17,7 +20,7 @@ export function applyViewState({ state, selected, names, cats, statements = [], 
   const statement = document.querySelector('#category-statement');
   const detail = document.querySelector('#detail-card');
 
-  document.title=state==='home'?'Yuanlong Zhu — Writing, Architecture, Research':names[selected]+' — Yuanlong Zhu';
+  document.title=state==='home'?'Yuanlong Zhu — Writing, Architecture, Research':(names[selected]||'Work')+' — Yuanlong Zhu';
   if (homeLabels) homeLabels.inert = state !== 'home';
   if (footer) footer.inert = state !== 'home';
 
@@ -46,10 +49,10 @@ export function applyViewState({ state, selected, names, cats, statements = [], 
   }
 
   if (number) number.textContent = `0${selected + 1}`;
-  if (title) title.textContent = names[selected];
+  if (title) title.textContent = names[selected]||'Work';
   if (statement) statement.textContent = statements[selected] || '';
 
-  document.querySelectorAll('#sections button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selected)));
+  document.querySelectorAll('#sections button').forEach((b,i)=>b.setAttribute('aria-pressed',String(+b.dataset.section===selected)));
   const roleMap = [2, 0, 1];
   document.querySelectorAll('.profession [data-role-index]').forEach((node) => {
     node.classList.toggle('active', state !== 'home' && Number(node.dataset.roleIndex) === roleMap[selected]);
@@ -61,15 +64,15 @@ export function applyViewState({ state, selected, names, cats, statements = [], 
     PROJECT_RECORDS[selected].forEach((record,index)=>{
       const link=document.createElement('a');
       link.href='#'+names[selected].toLowerCase()+'/'+record.id;
-      const image=new Image();
-      image.alt='';
-      image.src=record.cover;
+      const meta=document.createElement('small');
+      meta.textContent=[record.location,record.year].filter(Boolean).join(' · ');
       const label=document.createElement('span');
       label.textContent=record.title;
-      link.append(image,label);
+      link.append(label,meta);
       link.onclick=e=>{
         if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
         e.preventDefault();
+        detailOpener=link;
         onPreviewOpen({...record,selected,index});
       };
       works.append(link);
@@ -77,6 +80,7 @@ export function applyViewState({ state, selected, names, cats, statements = [], 
   }
   if (!filters) return;
   filters.replaceChildren();
+  if(selected===3){filters.hidden=true;return}
   filters.hidden=cats[selected].length<2;
   const values = state === 'index' ? ['All', ...cats[selected]] : cats[selected];
 
@@ -104,12 +108,13 @@ export function renderIndex({ state, selected, filter, cats, titles, subs, onOpe
 
   const wrap = document.createElement('div');
   wrap.className = 'gallery unified-gallery';
-  wrap.dataset.section=['writing','architecture','research'][selected];
+  wrap.dataset.section=['writing','architecture','research','work'][selected];
   wrap.dataset.phase = 'enter';
 
   el.scrollTop=0;
   document.querySelector('#category').scrollTop=0;
-  PROJECT_RECORDS[selected].forEach((record,i)=>{
+  const groups=selected===3?[1,0,2]:[selected];
+  for(const group of groups)PROJECT_RECORDS[group].forEach((record,i)=>{
     if(filter!=='All'&&filter!==record.type)return;
     const button=document.createElement('button');
     button.type='button';button.className='work';
@@ -117,8 +122,10 @@ export function renderIndex({ state, selected, filter, cats, titles, subs, onOpe
     image.src=record.cover;
     image.alt='';image.decoding='async';image.loading=i<2?'eager':'lazy';
     const label=document.createElement('span');label.textContent=record.title;
-    button.append(image,label);
-    button.onclick=()=>{detailOpener=button;onOpen({...record,selected,index:i});};
+    const meta=document.createElement('small');
+    meta.textContent=[['Writing','Architecture','Research'][group],record.location,record.year].filter(Boolean).join(' · ');
+    button.append(image,label,meta);
+    button.onclick=()=>{detailOpener=button;onOpen({...record,selected:group,index:i});};
     wrap.append(button);
   });
   el.append(wrap);
@@ -140,6 +147,7 @@ export function showProjectDetail(record) {
   clearTimeout(detailEnterTimer);
   card.dataset.section=['writing','architecture','research'][selected];
   document.querySelector('#category').inert=true;
+  document.querySelector('#scene').inert=true;
   card.inert = false;
   card.dataset.phase = 'enter';
   card.hidden = false;
@@ -154,7 +162,7 @@ export function showProjectDetail(record) {
   document.title=title+' — Yuanlong Zhu';
   heading.textContent = title;
   const phrase=document.createElement('span');
-  phrase.textContent=', '+record.subtitle+(/[?.]$/.test(record.subtitle)?'':'.');
+  phrase.textContent=record.subtitle.charAt(0).toUpperCase()+record.subtitle.slice(1);
   heading.append(phrase);
   const next=document.querySelector('#next-work');
   const group=PROJECT_RECORDS[selected],index=(record.index+1)%group.length;
@@ -165,7 +173,11 @@ export function showProjectDetail(record) {
   card.querySelector('.project-credits').open=false;
   categoryNode.textContent = [credit,instructors&&'Instructor: '+instructors].filter(Boolean).join(' · ');
   yearNode.textContent = source;
-  text.textContent=summary; text.hidden=!summary;
+  text.replaceChildren(...summary.split('\n\n').map(copy=>{
+    const p=document.createElement('p');
+    p.textContent=copy;
+    return p;
+  }));
   const plates=document.querySelector('#project-plates');plates.replaceChildren();
   const sequence=gallery;
   for(const item of sequence){
@@ -189,6 +201,7 @@ export function hideProjectDetail() {
   clearTimeout(detailEnterTimer);
   clearTimeout(detailExitTimer);
   document.querySelector('#category').inert=false;
+  document.querySelector('#scene').inert=false;
   card.inert = true;
   document.title=document.querySelector('#category-title').textContent+' — Yuanlong Zhu';
   card.dataset.phase = 'exit';
@@ -221,6 +234,7 @@ export function openCase(record){
   const part=['writing','architecture','research'][record.selected];
   const method=document.body.classList.contains('detail-open')?'replaceState':'pushState';
   const returnMode=history.state?.caseId?history.state.returnMode:(document.body.classList.contains('preview')?'preview':'index');
-  history[method]({caseId:record.id,returnMode},'', '#'+part+'/'+record.id);
+  const origin=method==='replaceState'?history.state?.returnMode:location.hash==='#work'?'work':returnMode;
+  history[method]({caseId:record.id,returnMode:origin},'', '#'+part+'/'+record.id);
   showProjectDetail(record);
 }
