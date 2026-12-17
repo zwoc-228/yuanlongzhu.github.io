@@ -2,42 +2,43 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from '../assets/three.module.js';
 import {homePose} from '../scene-layout.js';
+import {fitStudioCamera} from '../camera-rig.js';
 import {createModels} from '../models.js';
 const src=fs.readFileSync('app.js','utf8');
-assert.match(src,/navigate\('preview', bestIndex\)/);
-assert.match(src,/navigate\('preview', \+b.dataset.category\)/);
-assert.match(src,/\$\('#enter'\).onclick = \(\) => navigate\('index'\)/);
-assert.match(src,/h\[1\]==='preview'/);
-const snippet=src.slice(src.indexOf('function getTargets()'),src.indexOf('function updateScene('));
-const run=new Function('T','models','home','selected','innerWidth','innerHeight','reduced','assert',`
- let state='preview',transition,now=0;
- const performance={now:()=>now}, document={documentElement:{dataset:{}},body:{classList:{add(){},remove(){}},style:{setProperty(){}}}};
+assert.match(src,/navigate\('index', bestIndex\)/);
+assert.match(src,/navigate\('index', \+b.dataset.category\)/);
+const snippet=src.slice(src.indexOf('let dockAmount='),src.indexOf('function updateScene('));
+const run=new Function('T','models','home','camera','innerWidth','innerHeight','reduced','assert',`
+ let state='home',transition,now=0;
+ const slot=i=>({top:innerHeight-100,left:innerWidth/2-90+i*60,width:60,height:60});
+ const performance={now:()=>now}, document={querySelector:s=>({getBoundingClientRect:()=>slot(Number(s.match(/[012]/)[0]))}),documentElement:{dataset:{}},body:{classList:{add(){},remove(){}},style:{setProperty(){}}}};
  const floorReflection=null,runtime=null,FRAME_ACTIVE=4,FRAME_RENDER=1,FRAME_REFLECTION=2;
  const syncContactShadows=()=>{},markStaticShadowsDirty=()=>{}, smooth=t=>t*t*(3-2*t);
  ${snippet}
- for(const stage of ['preview','index','preview','home']){
-   state=stage;
-   const target=getTargets();
-   if(stage==='preview'){
-     assert(target[selected].s>home[selected].s);
-     assert(innerWidth<=760?target[selected].x===0:target[selected].x>0);
-     target.forEach((p,i)=>{if(i!==selected)assert(p.x===home[i].x && p.alpha===0)});
-   }
-   startTransition();updateTransition(.016);
-   if(!reduced){
-     assert(transition);
-     now+=230;updateTransition(.016);
-     assert(transition);
-     now+=550;updateTransition(.016);
-   }
+ for (const route of ['index','home','index','home']){
+   state=route;
+   startTransition();updateTransition();
+   now+=390;updateTransition();
+   if(!reduced)assert(Math.abs(dockAmount-.5)<.001);
+   now+=390;updateTransition();
    assert.equal(transition,null);
-   models.forEach((m,i)=>assert.equal(m.visible,!!target[i].alpha));
-   models.forEach((m,i)=>assert(Math.abs(m.position.x-target[i].x)<1e-6 && Math.abs(m.scale.x-target[i].s)<1e-6));
+   models.forEach((root,i)=>{
+    if(state==='home'){
+      assert(root.position.distanceTo(new T.Vector3(home[i].x,0,home[i].z))<.00001);
+      assert(Math.abs(root.scale.x-home[i].s)<.00001);
+    }else{
+      const point=root.position.clone().project(planCamera);
+      assert(Math.abs((point.x+1)*innerWidth/2-slot(i).left-30)<.001);
+      assert(Math.abs((1-point.y)*innerHeight/2-slot(i).top-30)<.001);
+      const normal=new T.Vector3(0,1,0).applyQuaternion(root.quaternion).transformDirection(planCamera.matrixWorldInverse);
+      assert(normal.z>.99999);
+    }
+   });
  }
 `);
-for(const [w,h] of [[390,844],[1440,900]])for(let i=0;i<3;i++)for(const reduced of [true,false]){
- const models=createModels(),home=models.map((m,j)=>homePose(j,w,h));
- models.forEach((m,j)=>{m.position.set(home[j].x,0,home[j].z);m.scale.setScalar(home[j].s)});
- run(T,models,home,i,w,h,reduced,assert);
+for(const [w,h] of [[320,568],[390,844],[1440,900],[2048,987]])for(const reduced of [false,true]){
+ const models=createModels().map(m=>new T.Group().add(m)),home=models.map((m,j)=>homePose(j,w,h));
+ const c=new T.PerspectiveCamera(27,w/h,.1,200);fitStudioCamera(c,w,h);
+ run(T,models,home,c,w,h,reduced,assert);
 }
-console.log('PASS: preview, index, reverse navigation, reduced motion.');
+console.log('PASS: model centering, top projection, reverse navigation and reduced motion.');

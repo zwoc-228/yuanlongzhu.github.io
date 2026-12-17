@@ -40,7 +40,23 @@ const hitPoint = new T.Vector3();
 let hoveredModel=-1;
 const pointerHover=matchMedia('(any-hover:hover) and (any-pointer:fine)');
 function drawFrame({ reflection = false } = {}) {
-  if (!renderer || !scene || !camera || (state==='index'&&!transition)) return;
+  if (!renderer || !scene || !camera) return;
+  if(state==='index'||transition){
+    const background=scene.background;
+    scene.background=null;
+    const hidden=scene.children.filter(obj=>obj.visible&&!obj.isLight&&!models.includes(obj));
+    hidden.push(...contactShadows.meshes.filter(m=>m.visible));
+    hidden.forEach(obj=>obj.visible=false);
+    const shadows=renderer.shadowMap.enabled;
+    renderer.shadowMap.enabled=false;
+    renderer.setRenderTarget(null);
+    renderer.setClearColor(0,0);
+    renderer.render(scene,planCamera);
+    renderer.shadowMap.enabled=shadows;
+    hidden.forEach(obj=>obj.visible=true);
+    scene.background=background;
+    return;
+  }
   scene.updateMatrixWorld(true);
   if (reflection) floorReflection?.update(camera);
   renderer.setRenderTarget(null);
@@ -222,89 +238,83 @@ function pickModel(e){
  return best;
 }
 
+// The home and dock share geometry, materials and the same WebGL context.
+// Match the two projections at the plane through the middle of the desk.
+let dockAmount=0,planCamera;
 function getTargets(){
- const mobile=innerWidth<=760;
- return models.map((m,i)=>{
-   if(state==='preview'&&i===selected){
-     return {x:mobile?0:2.82,z:mobile?3.1:.28,y:0,
-       s:mobile?Math.min(1.52,Math.max(1.16,innerWidth/innerHeight*3.05)):(i===1?1.55:1.54),
-       r:home[i].r+[-.19,.20,.17][i],alpha:1};
-   }
-   return {...home[i],y:0,alpha:state==='home'?1:0};
+ const depth=18,half=depth*Math.tan(T.MathUtils.degToRad(camera.fov/2));
+ const unit=2*half/innerHeight;
+ const top=camera.quaternion.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2));
+ planCamera=camera.clone();
+ const ortho=new T.Matrix4().makeOrthographic(-half*camera.aspect,half*camera.aspect,half,-half,.1,200);
+ planCamera.userData.ortho=ortho.elements.slice();
+ return models.map((root,i)=>{
+   const slot=document.querySelector('[data-dock="'+i+'"]').getBoundingClientRect();
+   const destination=new T.Vector3((slot.left+slot.width/2-innerWidth/2)*unit,
+    (innerHeight/2-slot.top-slot.height/2)*unit,-depth).applyMatrix4(camera.matrixWorld);
+   const scale=unit*Math.min(slot.width,slot.height)*[.72,.68,.72][i]/[3.12,2.95,3.68][i];
+   const h=home[i];
+   return {destination,scale,top,origin:new T.Vector3(h.x,0,h.z),
+    orientation:new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),h.r),size:h.s};
  });
 }
-
-function setPresence(root,alpha){
- root.visible=alpha>0;
- if((root.userData.presence??1)===alpha)return;
- root.userData.presence=alpha;
- root.children[0].traverse(node=>{
-   if(!node.isMesh)return;
-   const mat=node.material;
-   const base=node.userData.rest??={opacity:mat.opacity,transparent:mat.transparent,shadow:node.castShadow};
-   mat.opacity=base.opacity*alpha;
-   mat.transparent=base.transparent||alpha<1;
-   node.castShadow=base.shadow&&alpha>.5;
+function poseDock(amount,targets){
+ dockAmount=amount;
+ const p=planCamera.projectionMatrix,ortho=planCamera.userData.ortho;
+ for(let j=0;j<16;j++)p.elements[j]=T.MathUtils.lerp(camera.projectionMatrix.elements[j]/18,ortho[j],amount);
+ planCamera.projectionMatrixInverse.copy(p).invert();
+ models.forEach((root,i)=>{
+   const t=targets[i];
+   const move=smooth(amount),turn=1-(1-amount)**2;
+   const shrink=1-(1-amount)**2.6;
+   root.position.lerpVectors(t.origin,t.destination,move);
+   root.quaternion.slerpQuaternions(t.orientation,t.top,turn);
+   root.scale.setScalar(T.MathUtils.lerp(t.size,t.scale,shrink));
+   root.children[0].rotation.set(0,0,0);
+   const steel=root.children[0].getObjectByName('Steel');
+   if(steel&&steel.userData.baseY!=null)steel.position.y=steel.userData.baseY;
  });
 }
-
 function startTransition(){
  if(!models.length)return;
  floorReflection?.clear?.();
  document.documentElement.dataset.sceneReady='false';
  document.body.classList.add('is-transitioning');
- transition={started:null,duration:reduced?1:state==='index'?540:770,
-   from:models.map(m=>{
-     const tilt=m.children[0].rotation;
-     m.userData.velocity=[0,0,0];
-     return {blockY:m.children[0].getObjectByName("Steel")?.position.y,x:m.position.x,y:m.position.y,z:m.position.z,s:m.scale.x,r:m.rotation.y,
-       pitch:tilt.x,roll:tilt.z,alpha:m.userData.presence??1};
-   }),to:getTargets()};
+ const end=state==='home'?0:1;
+ const initial=models.map(m=>{
+   m.userData.velocity=[0,0,0];
+   return {y:m.position.y,pitch:m.children[0].rotation.x,roll:m.children[0].rotation.z,
+    lift:m.children[0].getObjectByName('Steel')?.position.y};
+ });
+ transition={started:null,from:dockAmount,end,initial,targets:getTargets(),
+   duration:reduced?0:Math.round(780*Math.abs(end-dockAmount))};
  runtime?.request(FRAME_RENDER|FRAME_ACTIVE);
 }
-
-function updateTransition(dt){
+function updateTransition(){
  if(!transition)return 0;
- const now=performance.now();
- transition.started??=now;
- const t=reduced?1:Math.min(1,(now-transition.started)/transition.duration);
- const phase=(start,end)=>smooth(T.MathUtils.clamp((t-start)/(end-start),0,1));
- const entering=state==='preview';
- if(entering)document.body.style.setProperty('--reveal',phase(.32,.90));
- if(state==='home')document.body.style.setProperty('--labels',phase(.62,1));
- models.forEach((m,i)=>{
-   const a=transition.from[i],b=transition.to[i];
-   const focus=i===selected&&state!=='index';
-   const k=focus?phase(0,1):phase(0,.83);
-   // Move unselected pieces beyond the camera frustum, preserving solid materials.
-   const travel=entering?phase(0,.68):phase(.22,1);
-   const out=state==='index'||transition.from.every(v=>!v.alpha)?0:(1-a.alpha)*(1-travel)+(1-b.alpha)*travel;
-   const mobile=innerWidth<=760;
-   const dx=mobile?0:(i>selected?1:-1)*out*17;
-   const dz=mobile?(i<selected?-1:1)*out*31:0;
-   const mix=T.MathUtils.lerp;
-   const arc=i!==1&&focus&&a.alpha===1?4*k*(1-k):0;
-   m.position.set(mix(a.x,b.x,k)+dx,mix(a.y,b.y,k)+arc*.22,mix(a.z,b.z,k)-arc*.42+dz);
-   m.scale.setScalar(mix(a.s,b.s,k));
-   m.rotation.y=mix(a.r,b.r,k);
-   const tilt=m.children[0].rotation;
-   if(a.blockY!=null){
-     const block=m.children[0].getObjectByName('Steel');
-     block.position.y=mix(a.blockY,block.userData.baseY??a.blockY,phase(0,.48));
-   }
-   tilt.x=a.pitch*(1-phase(0,.65))-.046*arc;
-   tilt.z=a.roll*(1-phase(0,.65));
-   if(t===1)m.position.set(b.x,b.y,b.z);
-   setPresence(m,t===1?b.alpha:Math.max(a.alpha,b.alpha));
- });
- syncContactShadows();
- markStaticShadowsDirty();
- if(t>=1){
+ const now=performance.now(),tr=transition;
+ tr.started??=now;
+ const t=tr.duration?Math.min(1,(now-tr.started)/tr.duration):1;
+ const amount=T.MathUtils.lerp(tr.from,tr.end,smooth(t));
+ poseDock(amount,tr.targets);
+ if(!tr.from){
+   const rest=1-smooth(Math.min(1,t*3));
+   models.forEach((root,i)=>{
+     const before=tr.initial[i];
+     root.position.y+=before.y*rest;
+     root.children[0].rotation.set(before.pitch*rest,0,before.roll*rest);
+     const steel=root.children[0].getObjectByName('Steel');
+     if(steel?.userData.baseY!=null)steel.position.y+=(before.lift-steel.userData.baseY)*rest;
+   });
+ }
+ if(state==='home')document.body.style.setProperty('--labels',smooth(Math.max(0,1-amount*4)));
+ if(t===1){
    transition=null;
    document.documentElement.dataset.sceneReady='true';
    document.body.classList.remove('is-transitioning');
+   syncContactShadows();markStaticShadowsDirty();
  }
- return FRAME_RENDER|FRAME_REFLECTION|(t<1?FRAME_ACTIVE:0);
+ return FRAME_RENDER|(t<1?FRAME_ACTIVE:FRAME_REFLECTION);
 }
 
 function updateScene(dt, now) {
@@ -313,7 +323,7 @@ function updateScene(dt, now) {
     if (now >= resizeDeadline) {
       resizePending = false;
       layout(false);
-      if (state === 'index'&&!transition) return 0;
+      if (state === 'index'&&!transition) return FRAME_RENDER;
       flags |= FRAME_RENDER | FRAME_REFLECTION;
     } else {
       flags |= FRAME_ACTIVE;
@@ -327,10 +337,10 @@ function updateScene(dt, now) {
 function updateHomeComposition(){
  home=models.map((root,i)=>homePose(i,innerWidth,innerHeight));
  homeHeaderBoxes=models.map((root,i)=>{
-  const saved={p:root.position.clone(),s:root.scale.clone(),r:root.rotation.y};
-  const h=home[i];root.position.set(h.x,0,h.z);root.scale.setScalar(h.s);root.rotation.y=h.r;root.updateMatrixWorld(true);
+  const saved={p:root.position.clone(),s:root.scale.clone(),q:root.quaternion.clone()};
+  const h=home[i];root.position.set(h.x,0,h.z);root.scale.setScalar(h.s);root.rotation.set(0,h.r,0);root.updateMatrixWorld(true);
   const box=new T.Box3().setFromObject(root.children[0]);
-  if(state!=='home'||transition){root.position.copy(saved.p);root.scale.copy(saved.s);root.rotation.y=saved.r;root.updateMatrixWorld(true);}
+  if(state!=='home'||transition){root.position.copy(saved.p);root.scale.copy(saved.s);root.quaternion.copy(saved.q);root.updateMatrixWorld(true);}
   return box;
  });
  homeHitBoxes=homeHeaderBoxes.map(b=>b.clone().expandByScalar(.08));
@@ -364,10 +374,8 @@ function handleFilter(nextFilter) {
   syncFilterButtons(filter);
 }
 function settleModels(){
-  getTargets().forEach((t,i)=>{
-    const m=models[i];m.position.set(t.x,t.y,t.z);m.rotation.y=t.r;m.scale.setScalar(t.s);setPresence(m,t.alpha);
-  });
-  syncContactShadows();
+ poseDock(state==='home'?0:1,getTargets());
+ syncContactShadows();
 }
 function openPreview(record){
   openCase(record);
@@ -384,7 +392,7 @@ function navigate(s, i = selected, push = true) {
   if(s==='home'&&i===3)i=1;
   if(s===state && i===selected && !document.body.classList.contains('detail-open'))return;
   hideProjectDetail();
-  if(s==='preview' && document.documentElement.dataset.renderer==='fallback')s='index';
+
   document.body.style.setProperty('--reveal',s==='preview'&&!reduced&&models.length?0:1);
   document.body.style.setProperty('--labels',s==='home'&&!reduced&&models.length?0:1);
   hoverModel(-1);
@@ -401,7 +409,7 @@ function navigate(s, i = selected, push = true) {
     $('#preview-works a')?.focus({preventScroll:true});
   }
   else if(state==='index')$('#sections button[aria-pressed=true]')?.focus({preventScroll:true});
-  else if(previous==='preview')document.querySelectorAll('[data-category]')[i]?.focus({preventScroll:true});
+  else if(previous==='index')document.querySelectorAll('[data-category]')[i]?.focus({preventScroll:true});
 }
 function readHash(push = false, immediate = false) {
   const h = location.hash.slice(1).split('/');
@@ -412,7 +420,8 @@ function readHash(push = false, immediate = false) {
   }
   const i = names.findIndex(x => x.toLowerCase() === h[0]);
   const all=h[0]==='work'||(history.state?.returnMode==='work'&&history.state?.caseId===h[1]);
-  const nextState=all?'index':i<0?'home':(h[1]==='preview'||(history.state?.caseId&&history.state?.returnMode==='preview'))&&document.documentElement.dataset.renderer!=='fallback'?'preview':'index';
+  const nextState=all||i>=0?'index':'home';
+  if(h[1]==='preview'&&i>=0)history.replaceState({state:'index',selected:i},'','#'+h[0]+'/index');
   const index=PROJECT_RECORDS[i]?.findIndex(r=>r.id===h[1])??-1;
   const open=()=>{if(index>=0)showProjectDetail({...PROJECT_RECORDS[i][index],selected:i,index})};
   const nextSelected = all?3:i<0?(selected===3?1:selected):i;
@@ -435,13 +444,7 @@ function readHash(push = false, immediate = false) {
   applyViewState({ state, selected, names, cats, statements, filter, onFilter: handleFilter, onPreviewOpen: openPreview });
   drawIndex();
   open();
-  const targets = getTargets();
-  models.forEach((m, index) => {
-    const t = targets[index];
-    m.position.set(t.x, t.y, t.z);
-    m.scale.setScalar(t.s);setPresence(m,t.alpha);
-    m.rotation.y = t.r;
-  });
+  settleModels();
   document.body.classList.remove('is-transitioning');
   transition = null;
   syncContactShadows();
@@ -462,6 +465,14 @@ function bindUI() {
     b.addEventListener('pointerleave',()=>hoverModel(-1));
     b.addEventListener('focus',pick);
   });
+  $('#dock-home').onclick=()=>navigate('home');
+  document.querySelectorAll('[data-dock]').forEach(b=>b.onclick=()=>{
+    const i=Number(b.dataset.dock);
+    if(state==='index'&&selected===i&&!document.body.classList.contains('detail-open')){
+      $('#category').scrollTo({top:0,behavior:reduced?'instant':'smooth'});return;
+    }
+    navigate('index',i);
+  });
   $('#brand').onclick=()=>navigate('home');
   $('#archive').onclick=()=>{
     if(state==='index'&&selected===3&&document.body.classList.contains('detail-open'))return exitCase();
@@ -475,7 +486,7 @@ function bindUI() {
   document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>navigate('index',+b.dataset.section));
   $('#enter').onclick = () => navigate('index');
 
-  document.querySelectorAll('[data-category]').forEach(b => b.onclick = () => navigate('preview', +b.dataset.category));
+  document.querySelectorAll('[data-category]').forEach(b => b.onclick = () => navigate('index', +b.dataset.category));
   $('.close').onclick = () => $('#info').close();
   let pending=false;
   function goBack(){
@@ -528,7 +539,7 @@ function bindSceneInput() {
     const bestIndex=pickModel(e);
     if(bestIndex<0)return;
     if(state==='preview')navigate('index',selected);
-    else navigate('preview', bestIndex);
+    else navigate('index', bestIndex);
   });
   renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); runtime.setPaused(true); $('#failure').hidden = false; });
   renderer.domElement.addEventListener('webglcontextrestored', () => {
@@ -568,7 +579,7 @@ async function init() {
       readHash(false);
       document.documentElement.dataset.boot='ready';
     }
-    renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+    renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(devicePixelRatio, lowPower ? 1.25 : 1.7));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.VSMShadowMap;
