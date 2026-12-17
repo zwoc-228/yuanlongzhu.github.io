@@ -1,20 +1,14 @@
-import './viewer.js';
 
-import {DESK_NORMAL} from './runtime-assets.js';
 import { fitStudioCamera } from './camera-rig.js';
 import * as T from './assets/three.module.js';
-import {PALETTE} from './palette.js';
 import { createStudioBackdrop } from './studio-backdrop.js';
 import { createStudioEnvironment } from './studio-environment.js';
 import { createContactShadows } from './contact-shadows.js';
 import { createModels } from './models.js';
 import { HOME_TRANSFORMS, homePose } from './scene-layout.js';
-import { createFloorReflection } from './floor-reflection.js';
-import { createUIReflectionProxies } from './ui-reflection-proxies.js';
 import { PROJECT_RECORDS, names, cats, titles, subs, statements } from './content-data.js';
 import { openCase, applyViewState, syncFilterButtons, renderIndex, showProjectDetail, hideProjectDetail, showInfo } from './ui-view.js';
 import { createLiquidHeader } from './liquid-header.js';
-import { createLiquidPanels } from './liquid-panels.js';
 import { initUIMotion } from './ui-motion.js';
 import { createFrameRuntime, FRAME_ACTIVE, FRAME_RENDER, FRAME_REFLECTION } from './frame-runtime.js';
 
@@ -26,9 +20,8 @@ const smooth = x => x*x*(3-2*x);
 let state = 'home';
 let selected = 1;
 let filter = 'All';
-let renderer, scene, camera, floorReflection, runtime, uiReflectionProxies;
-let liquidHeader, liquidPanels, ground, hemisphereLight, fillLight;
-let studioHour = 12;
+let renderer, scene, camera, runtime;
+let liquidHeader, ground, hemisphereLight, fillLight;
 let models = [], home = [], homeHitBoxes = [], homeHeaderBoxes = [], contactShadows = null;
 let keyLight, keyCompanionLight;
 let transition = null;
@@ -39,7 +32,7 @@ const pointer = new T.Vector2();
 const hitPoint = new T.Vector3();
 let hoveredModel=-1;
 const pointerHover=matchMedia('(any-hover:hover) and (any-pointer:fine)');
-function drawFrame({ reflection = false } = {}) {
+function drawFrame() {
   if (!renderer || !scene || !camera) return;
   if(state==='index'||transition){
     const background=scene.background;
@@ -58,7 +51,6 @@ function drawFrame({ reflection = false } = {}) {
     return;
   }
   scene.updateMatrixWorld(true);
-  if (reflection) floorReflection?.update(camera);
   renderer.setRenderTarget(null);
   renderer.render(scene, camera);
   if (state === 'home') syncHomeLabelsToObjects();
@@ -68,58 +60,6 @@ function drawFrame({ reflection = false } = {}) {
 function markKeyShadowDirty() { if (keyLight) keyLight.shadow.needsUpdate = true; }
 function markStaticShadowsDirty() { markKeyShadowDirty(); }
 
-
-function applyStudioTime(nextHour,{refreshShadow=true}={}){
-  studioHour=((Number(nextHour)||0)%24+24)%24;
-  const daylight=studioHour>=6&&studioHour<19;
-  const phase=daylight?T.MathUtils.clamp((studioHour-6)/13,0,1):0;
-  const solarHeight=daylight?Math.sin(Math.PI*phase):0;
-  const edge=Math.min(Math.abs(studioHour-6),Math.abs(studioHour-19));
-  const warm=daylight?1-T.MathUtils.smoothstep(edge,0,3):0;
-
-  const keyColor=new T.Color(daylight?0xfffbf4:0xe6ecfa);
-  if(daylight) keyColor.lerp(new T.Color(0xffe2bd),warm*.22);
-  const fillColor=new T.Color(daylight?0xf8f7f4:0xe5eaf4);
-  const companionColor=new T.Color(daylight?0xfffcf5:0xdde5f4);
-
-  ground?.userData?.setStudioTime?.(studioHour);
-  if(keyLight){
-    keyLight.color.copy(keyColor);
-    keyLight.intensity=daylight?1.4+.46*solarHeight:1.05;
-    keyLight.position.set(
-      daylight?T.MathUtils.lerp(-10,-3,phase):4.8,
-      daylight?6.0+3.2*solarHeight:7.2,
-      daylight?5.8:3.4
-    );
-  }
-  if(keyCompanionLight){
-    keyCompanionLight.color.copy(companionColor);
-    keyCompanionLight.intensity=daylight?.20+.08*solarHeight:.13;
-  }
-  if(fillLight){
-    fillLight.color.copy(fillColor);
-    fillLight.intensity=daylight?.15:.12;
-  }
-  if(hemisphereLight){
-    hemisphereLight.color.set(daylight?0xfffdf8:0xecf0f8);
-    hemisphereLight.groundColor.set(daylight?0x969590:0x878d98);
-    hemisphereLight.intensity=daylight?.28:.24;
-  }
-  document.documentElement.style.setProperty('--studio-edge',daylight?'rgba(255,255,255,.82)':'rgba(225,232,246,.68)');
-  if(refreshShadow&&keyLight){
-    markStaticShadowsDirty();
-    floorReflection?.clear?.();
-    runtime?.request(FRAME_RENDER|FRAME_REFLECTION);
-  }
-}
-
-function localHour(){
-  const now=new Date();
-  return now.getHours()+now.getMinutes()/60;
-}
-function syncAutomaticStudioTime(){
-  if(!document.hidden)applyStudioTime(localHour());
-}
 
 function getProjectedScreenBox(box) {
   if (!camera || !box) return null;
@@ -147,26 +87,6 @@ function syncHomeLabelsToObjects() {
     label.style.left = `${T.MathUtils.clamp(r.centerX, 95, innerWidth - 95)}px`;
     label.style.top = `${T.MathUtils.clamp(r.maxY + gap, 90, innerHeight - 96)}px`;
   });
-}
-
-function visibleUIRect(el,clip=null){
-  if(!el||el.hidden||!el.getClientRects().length)return null;
-  const style=getComputedStyle(el),opacity=Number(style.opacity);
-  if(style.visibility==='hidden'||style.display==='none'||opacity<.01)return null;
-  const r=el.getBoundingClientRect();
-  const left=Math.max(r.left,clip?.left??0),right=Math.min(r.right,clip?.right??innerWidth);
-  const top=Math.max(r.top,clip?.top??0),bottom=Math.min(r.bottom,clip?.bottom??innerHeight);
-  if(right-left<2||bottom-top<2)return null;
-  return {left,right,top,bottom,width:right-left,height:bottom-top,opacity};
-}
-
-function syncPanelFloorReflection() {
-  if (!camera || !floorReflection) return;
-  // DOM cards now receive reflection through real 3D proxy geometry in the mirror pass.
-  // This removes the previous screen-space smear whose direction/length could not obey
-  // the floor plane, camera perspective or card height.
-  uiReflectionProxies?.sync({category:null,cards:[],detail:null,info:visibleUIRect($('#info')),hover:0});
-  if (state === 'home') floorReflection.clearPanelReflections?.();
 }
 
 function syncContactShadows(){contactShadows?.update();}
@@ -276,7 +196,7 @@ function getTargets(){
    const slot=document.querySelector('[data-dock="'+i+'"]').getBoundingClientRect();
    const destination=new T.Vector3((slot.left+slot.width/2-innerWidth/2)*unit,
     (innerHeight/2-slot.top-slot.height/2)*unit,-depth).applyMatrix4(camera.matrixWorld);
-   const scale=unit*Math.min(slot.width,slot.height)*[.72,.68,.72][i]/[3.12,2.95,3.68][i];
+   const scale=unit*Math.min(slot.width,slot.height)*.73/[3.13,2.72,3.81][i];
    const h=home[i];
    return {destination,scale,top,origin:new T.Vector3(h.x,0,h.z),
     orientation:new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),h.r),size:h.s};
@@ -302,7 +222,6 @@ function poseDock(amount,targets){
 }
 function startTransition(){
  if(!models.length)return;
- floorReflection?.clear?.();
  document.documentElement.dataset.sceneReady='false';
  document.body.classList.add('is-transitioning');
  const end=state==='home'?0:1;
@@ -334,6 +253,7 @@ function updateTransition(){
    });
  }
  if(state==='home')document.body.style.setProperty('--labels',smooth(Math.max(0,1-amount*4)));
+ document.body.style.setProperty('--arrival',smooth(Math.max(0,(amount-.64)/.36)));
  if(t===1){
    transition=null;
    document.documentElement.dataset.sceneReady='true';
@@ -348,7 +268,7 @@ function animateSlots(dt){
  let moving=false,dirty=false;
  for(const [i,root] of models.entries()){
    const button=document.querySelector('[data-dock="'+i+'"]');
-   const target=!reduced&&dockHover===i?1.28:button.hasAttribute('aria-current')?1.09:1;
+   const target=!reduced&&dockHover===i?1.12:1;
    const old=root.userData.zoom??1;
    let z=target+(old-target)*Math.exp(-dt*16);
    if(Math.abs(z-target)<.001)z=target;
@@ -403,13 +323,12 @@ function layout(request = true) {
   else if(state!=='home')settleModels();
   syncHomeLabelsToObjects();
   liquidHeader?.syncLayout?.();
-  liquidPanels?.syncLayout?.();
-  setTimeout(syncPanelFloorReflection, 16);
+  
   if (request) runtime?.renderWithReflection();
 }
 
 function drawIndex() {
-  renderIndex({ state, selected, filter, cats, titles, subs, onOpen: (item) => { openCase(item); setTimeout(syncPanelFloorReflection, 20); runtime?.request(FRAME_RENDER); } });
+  renderIndex({ state, selected, filter, cats, titles, subs, onOpen: (item) => { openCase(item);  runtime?.request(FRAME_RENDER); } });
 }
 function handleFilter(nextFilter) {
   hideProjectDetail();
@@ -429,12 +348,6 @@ function openPreview(record){
 function navigate(s, i = selected, push = true) {
   const previous=state;
   if(s==='home')dockHover=-1;
-  if(!reduced&&previous==='index'&&s!=='index'){
-    const layer=$('#category'),copy=layer.cloneNode(true);
-    copy.removeAttribute('id');copy.className='departing';copy.inert=true;
-    document.body.append(copy);copy.scrollTop=layer.scrollTop;
-    copy.animate([{clipPath:'inset(0 0 0 0 round 0px)'},{clipPath:'inset(100% 4% 0 4% round 36px)'}],{duration:490,easing:'cubic-bezier(.65,0,.26,1)'}).finished.finally(()=>copy.remove());
-  }
   if(s==='home'&&i===3)i=1;
   if(s===state && i===selected && !document.body.classList.contains('detail-open'))return;
   hideProjectDetail();
@@ -446,10 +359,12 @@ function navigate(s, i = selected, push = true) {
   if(renderer)renderer.domElement.style.cursor='';
   applyViewState({ state, selected, names, cats, statements, filter, onFilter: handleFilter, onPreviewOpen: openPreview });
   drawIndex();
-  setTimeout(syncPanelFloorReflection, 16);
+  
   if (push) history.pushState({ state, selected, origin:previous }, '', state === 'home' ? '#home' : i===3?'#work':'#' + names[i].toLowerCase() + '/' + state);
   if(models.length&&runtime&&contactShadows&&!(previous==='index'&&state==='index')){
     startTransition();
+    updateTransition();
+    drawFrame();
   }
   if(state==='preview'){
     $('#preview-works a')?.focus({preventScroll:true});
@@ -498,8 +413,6 @@ function readHash(push = false, immediate = false) {
 }
 
 function bindUI() {
-  setInterval(syncAutomaticStudioTime,60000);
-  document.addEventListener('visibilitychange',syncAutomaticStudioTime);
   history.scrollRestoration='manual';
   const print=document.querySelector('.home-print');
   document.querySelectorAll('.object-label').forEach((b,i)=>{
@@ -554,17 +467,16 @@ function bindUI() {
     history.replaceState({state,selected},'', '#'+names[selected].toLowerCase()+'/index');
     hideProjectDetail();
   }
-  $('#detail-close').onclick = () => { exitCase(); setTimeout(syncPanelFloorReflection, 190); runtime?.request(FRAME_RENDER); };
+  $('#detail-close').onclick = () => { exitCase();  runtime?.request(FRAME_RENDER); };
   $('#info').addEventListener('click', e => { if (e.target === $('#info')) $('#info').close(); });
   document.querySelectorAll('[data-dialog]').forEach(b => b.onclick = () => showInfo(b.dataset.dialog === 'about' ? 'Yuanlong Zhu' : 'Contact', b.dataset.dialog === 'about' ? 'Architecture, writing and research, 2021–2023.' : 'linkedin.com/in/yuanlongzhu'));
   window.addEventListener('keydown', e => {
-    if (e.defaultPrevented || e.key !== 'Escape' || $('#info').open || document.querySelector('.viewer').open) return;
-    if (document.body.classList.contains('detail-open')) { exitCase(); setTimeout(syncPanelFloorReflection, 190); runtime?.request(FRAME_RENDER); return; }
+    if (e.defaultPrevented || e.key !== 'Escape' || $('#info').open) return;
+    if (document.body.classList.contains('detail-open')) { exitCase();  runtime?.request(FRAME_RENDER); return; }
     if(state!=='home')$('#section-back').click();
   });
   window.addEventListener('popstate', () => {
     pending=false;
-    if($('.viewer')?.open)$('.viewer').close();
     if($('#info').open)$('#info').close();
     readHash(false);
   });
@@ -598,7 +510,7 @@ function bindSceneInput() {
   });
   renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); runtime.setPaused(true); $('#failure').hidden = false; });
   renderer.domElement.addEventListener('webglcontextrestored', () => {
-    floorReflection.clear();markStaticShadowsDirty();
+    markStaticShadowsDirty();
     $('#failure').hidden=true;runtime.setPaused(document.hidden);runtime.request(FRAME_RENDER|FRAME_REFLECTION);
   });
   document.addEventListener('visibilitychange', () => {
@@ -607,8 +519,6 @@ function bindSceneInput() {
   });
   window.addEventListener('pageshow', () => {
     hoverModel(-1);
-    floorReflection?.clear?.();
-    syncPanelFloorReflection();
     runtime?.request(FRAME_RENDER | FRAME_REFLECTION);
   });
   window.addEventListener('resize', () => {
@@ -616,14 +526,6 @@ function bindSceneInput() {
     resizeDeadline = performance.now() + 70;
     runtime.request(FRAME_ACTIVE);
   }, { passive: true });
-}
-
-async function loadTexture(loader, name, repeat = 1) {
-  const t = await loader.loadAsync(name);
-  t.wrapS = t.wrapT = T.RepeatWrapping;
-  t.repeat.set(repeat, repeat);
-  t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
-  return t;
 }
 
 async function init() {
@@ -643,7 +545,7 @@ async function init() {
     $('#scene').append(renderer.domElement);
 
     scene = new T.Scene();
-    scene.background = new T.Color(PALETTE.desk);
+    scene.background = new T.Color(0xffffff);
     camera = new T.PerspectiveCamera(27, innerWidth / Math.max(1, innerHeight), .1, 200);
     // Size and aim the renderer before any runtime client can request a frame.  This
     // removes the old 300×150 default-canvas stretch that appeared as horizontal bands.
@@ -654,35 +556,21 @@ async function init() {
 
     const pmrem = new T.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(createStudioEnvironment(), .04).texture;
-    scene.environmentIntensity = .58;
+    scene.environmentIntensity = .72;
     pmrem.dispose();
 
-    const loader = new T.TextureLoader();
-    const deskMetalNormal=await loadTexture(loader, DESK_NORMAL,18);
-
-    studioHour=localHour();
-    ground=createStudioBackdrop({
-      normalMap:deskMetalNormal,
-      environment:scene.environment,
-      hour:studioHour
-    });
+    ground=createStudioBackdrop();
     scene.add(ground);
 
-    hemisphereLight=new T.HemisphereLight(0xfffbf2,0x96938d,.28);scene.add(hemisphereLight);
-    keyLight=new T.DirectionalLight(0xfff0d7,.82);keyLight.position.set(-6.7,10.2,5.6);keyLight.castShadow=true;keyLight.shadow.mapSize.set(lowPower?768:1024,lowPower?768:1024);Object.assign(keyLight.shadow.camera,{left:-8,right:8,top:6,bottom:-4,near:.1,far:28});keyLight.shadow.bias=-.00008;keyLight.shadow.normalBias=.0048;keyLight.shadow.radius=6.8;keyLight.shadow.blurSamples=lowPower?5:9;keyLight.shadow.autoUpdate=false;keyLight.shadow.needsUpdate=true;scene.add(keyLight);
-    keyCompanionLight=new T.DirectionalLight(0xfff8e9,.24);keyCompanionLight.position.set(3.8,7.6,1.6);keyCompanionLight.castShadow=false;scene.add(keyCompanionLight);
-    fillLight=new T.DirectionalLight(0xf4f0e8,.15);fillLight.position.set(6.4,6.4,-4.4);scene.add(fillLight);
+    hemisphereLight=new T.HemisphereLight(0xffffff,0xcfd7e1,.42);scene.add(hemisphereLight);
+    keyLight=new T.DirectionalLight(0xfffaf4,1.68);keyLight.position.set(-5.1,10.2,3.6);keyLight.castShadow=true;keyLight.shadow.mapSize.set(lowPower?1024:2048,lowPower?1024:2048);Object.assign(keyLight.shadow.camera,{left:-8,right:8,top:6,bottom:-4,near:.1,far:28});keyLight.shadow.bias=-.00008;keyLight.shadow.normalBias=.0048;keyLight.shadow.radius=15;keyLight.shadow.blurSamples=lowPower?8:14;keyLight.shadow.autoUpdate=false;keyLight.shadow.needsUpdate=true;scene.add(keyLight);
+    keyCompanionLight=new T.DirectionalLight(0xeaf4ff,.33);keyCompanionLight.position.set(3.8,7.6,1.6);keyCompanionLight.castShadow=false;scene.add(keyCompanionLight);
+    fillLight=new T.DirectionalLight(0xffffff,.26);fillLight.position.set(6.4,6.4,-4.4);scene.add(fillLight);
 
-    applyStudioTime(studioHour,{refreshShadow:false});
-
-    floorReflection = createFloorReflection(renderer, scene, ground);
-    floorReflection.clear();
     runtime = createFrameRuntime(drawFrame);
     runtime.setPaused(true);
-    uiReflectionProxies = createUIReflectionProxies({ scene, camera, floorReflection });
     runtime.add(updateScene);
-    liquidHeader = createLiquidHeader({ scene, camera, floorReflection, runtime });
-    liquidPanels = createLiquidPanels({ runtime, onLayout: syncPanelFloorReflection });
+    liquidHeader = createLiquidHeader({ scene, camera, runtime });
 
     // Build the three model groups once.
     models = createModels();
@@ -693,8 +581,7 @@ async function init() {
     });
     updateHomeComposition();
 
-    contactShadows=createContactShadows(models,floorReflection);
-    floorReflection.setTransientObjects([...contactShadows.meshes,...uiReflectionProxies.contacts,...liquidHeader.transientObjects]);
+    contactShadows=createContactShadows(models);
 
     bindSceneInput();
     layout(false);
@@ -704,11 +591,8 @@ async function init() {
     // measurements cannot shift after the scene is visible.
     try { await document.fonts.ready; } catch {}
     liquidHeader?.syncLayout();
-    liquidPanels?.syncLayout();
     syncHomeLabelsToObjects();
-    syncPanelFloorReflection();
 
-    floorReflection.clear();
     if(state==='home')renderer.compile(scene, camera);
     syncContactShadows();
     markStaticShadowsDirty();

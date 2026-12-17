@@ -1,5 +1,4 @@
 import {PROJECT_RECORDS,IMAGE_SIZES} from './content-data.js';
-let detailExitTimer = 0;
 let detailEnterTimer = 0;
 let categoryEnterTimer = 0;
 let detailOpener = null;
@@ -41,7 +40,6 @@ export function applyViewState({ state, selected, names, cats, statements = [], 
   }
 
   if (detail) {
-    clearTimeout(detailExitTimer);
     clearTimeout(detailEnterTimer);
     detail.hidden = true;
     detail.inert = true;
@@ -152,7 +150,6 @@ export function showProjectDetail(record) {
   const yearNode = document.querySelector('#detail-year');
   if (!card || !img || !heading || !text || !kicker || !categoryNode || !yearNode) return;
 
-  clearTimeout(detailExitTimer);
   clearTimeout(detailEnterTimer);
   highlightModel(selected);
   card.dataset.section=['writing','architecture','research'][selected];
@@ -168,7 +165,6 @@ export function showProjectDetail(record) {
   if(size)[img.width,img.height]=size;
   img.parentElement.hidden=!lead;
   if(lead)img.src=lead;else img.removeAttribute('src');
-  if(lead)img.parentElement.href=lead;else img.parentElement.removeAttribute('href');
   img.alt = `${title} — project preview`;
   document.title=title+' — Yuanlong Zhu';
   heading.textContent = title;
@@ -216,35 +212,24 @@ export function showProjectDetail(record) {
       if(h>w*.95)section.className='diptych';
     }
     for(const item of chapter.images){
-      const fig=document.createElement('figure'),link=document.createElement('a'),photo=document.createElement('img');
+      const fig=document.createElement('figure'),photo=document.createElement('img');
       [photo.width,photo.height]=IMAGE_SIZES[item.image];
       photo.alt=item.caption;photo.loading='lazy';photo.decoding='async';photo.src=item.image;
-      link.href=item.image;link.target='_blank';link.rel='noopener';link.append(photo);
       const cap=document.createElement('figcaption');cap.textContent=item.caption;
-      fig.append(link,cap);spread.append(fig);
+      fig.append(photo,cap);spread.append(fig);
     }
     section.append(prose);if(spread.childElementCount)section.append(spread);plates.append(section);
   }
-  card.getAnimations().forEach(a=>a.cancel());
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    const from=card.dataset.current&&!card.inert&&card.dataset.current!==record.id&&card.dataset.active==='yes'?'inset(0 0 0 100% round 26px)':originMask();
-    card.animate([{clipPath:from},{clipPath:fullMask}],{duration:580,easing:'cubic-bezier(.22,.76,.18,1)'});
+    card.querySelector('.detail-copy').animate([{translate:'0 12px'},{translate:'0 0'}],{duration:320,easing:'cubic-bezier(.18,.8,.2,1)'});
   }
-  card.dataset.current=record.id;card.dataset.active='yes';
   detailEnterTimer = setTimeout(() => { if (!card.hidden) {card.dataset.phase = 'ready';document.querySelector('#detail-close')?.focus({preventScroll:true});} }, 16);
 }
 
-const fullMask='inset(0px 0px 0px 0px round 0px)';
-function originMask(){
- const rect=detailOpener?.getBoundingClientRect();
- if(!rect||rect.width===0||rect.bottom<=0||rect.top>=innerHeight)return 'inset(100% 3% 0 3% round 32px)';
- return 'inset('+[rect.top,innerWidth-rect.right,innerHeight-rect.bottom,rect.left].map(x=>Math.max(x,0)+'px').join(' ')+' round 26px)';
-}
 export function hideProjectDetail() {
   const card = document.querySelector('#detail-card');
   if (!card || card.hidden) return;
   clearTimeout(detailEnterTimer);
-  clearTimeout(detailExitTimer);
   document.querySelector('#category').inert=false;
   document.querySelector('#scene').inert=false;
   highlightModel(Number(document.querySelector('#category').dataset.group));
@@ -253,11 +238,8 @@ export function hideProjectDetail() {
   card.dataset.phase = 'exit';
   document.body.classList.remove('detail-open');
   detailOpener?.focus({preventScroll:true});
-  card.dataset.active='no';
-  card.getAnimations().forEach(a=>a.cancel());
-  const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:420;
-  if(duration)card.animate([{clipPath:fullMask},{clipPath:originMask()}],{duration,easing:'cubic-bezier(.55,0,.25,1)',fill:'forwards'});
-  detailExitTimer = setTimeout(() => { card.hidden = true; card.dataset.phase = 'idle'; }, duration);
+  card.hidden=true;
+  card.dataset.phase='idle';
 }
 
 export function showInfo(title, text) {

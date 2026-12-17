@@ -16,7 +16,12 @@ assert.equal(masses.length,4);
 assert.equal(new Set(masses.map(m=>m.material.customProgramCacheKey())).size,4);
 assert(masses.some(m=>m.material.transparent));
 const blocks=masses.map(m=>new T.Box3().setFromObject(m));
+const footprint=new T.Box3().setFromObject(models[1]).getSize(new T.Vector3());
+assert(Math.abs(footprint.x-footprint.z)<.00001);
 for(const [i,b] of blocks.entries()){
+ const size=b.getSize(new T.Vector3());
+ assert(Math.abs(size.x-size.z)<.00001);
+ assert(Math.abs(size.x-1.32)<.00001);
  assert(Math.abs(b.min.y)<.005);
  assert(!blocks.slice(i+1).some(other=>other.intersectsBox(b)));
 }
@@ -24,7 +29,7 @@ for(const model of models)model.traverse(o=>{
  if(!o.isMesh)return;
  for(const a of Object.values(o.geometry.attributes))assert(a.array.every(Number.isFinite),o.name);
 });
-const sweep=createStudioBackdrop({hour:12}),p=sweep.geometry.attributes.position,n=sweep.geometry.attributes.normal;
+const sweep=createStudioBackdrop(),p=sweep.geometry.attributes.position,n=sweep.geometry.attributes.normal;
 assert(Math.abs(p.getY(0))<1e-6);assert(Math.abs(p.getZ(0)-26.2)<1e-6);
 assert(Math.abs(p.getY(2))<1e-6);assert(Math.abs(p.getZ(2)+3.8)<1e-6);
 assert.equal(n.getY(0),1);assert.equal(n.getY(2),1);assert.equal(n.getZ(n.count-1),1);
