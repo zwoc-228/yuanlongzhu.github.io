@@ -29,10 +29,10 @@ function notebook(){
 function massing(){
  const g=new T.Group();
  const volumes=[
-  ['Chalk',0xeee8dd,'mineral',1.18,1.32,1.56,-.62,-.81],
-  ['Steel',0x324d70,'steel',1.18,.955,1.56,-.62,.81],
-  ['Mist',0x7ab8c3,'opal',1.18,.67,1.56,.62,-.81],
-  ['Silver',0xb8bdc2,'silver',1.18,.30,1.56,.62,.81]
+  ['Chalk',0xeee8dd,'mineral',1.09,1.32,1.39,-.665,-.895],
+  ['Steel',0x324d70,'steel',1.09,.955,1.39,-.665,.895],
+  ['Mist',0x7ab8c3,'opal',1.09,.67,1.39,.665,-.895],
+  ['Silver',0xb8bdc2,'silver',1.09,.30,1.39,.665,.895]
  ];
  for(const [name,color,kind,w,h,d,x,z] of volumes){
   const m=finish(color,kind,kind==='opal'?.84:1);

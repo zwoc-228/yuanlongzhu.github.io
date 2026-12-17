@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import * as T from '../assets/three.module.js';
 import {createModels} from '../models.js';
 import {createStudioBackdrop} from '../studio-backdrop.js';
-import {HOME_TRANSFORMS} from '../scene-layout.js';
+import {HOME_TRANSFORMS,homePose} from '../scene-layout.js';
 import {fitStudioCamera} from '../camera-rig.js';
 import {headerMetrics} from '../liquid-header.js';
 const models=createModels();
@@ -20,8 +20,8 @@ const footprint=new T.Box3().setFromObject(models[1]).getSize(new T.Vector3());
 assert(Math.abs(footprint.x-2.42)<.00001);
 for(const [i,b] of blocks.entries()){
  const size=b.getSize(new T.Vector3());
- assert(Math.abs(size.z-1.56)<.00001);
- assert(Math.abs(size.x-1.18)<.00001);
+ assert(Math.abs(size.z-1.39)<.00001);
+ assert(Math.abs(size.x-1.09)<.00001);
  assert(Math.abs(b.min.y)<.005);
  assert(!blocks.slice(i+1).some(other=>other.intersectsBox(b)));
 }
@@ -105,3 +105,10 @@ for(const [i,m] of createModels().entries()){
  const size=new T.Box3().setFromObject(m).getSize(new T.Vector3());
  assert(Math.abs(size.x-2.432)<.003&&Math.abs(size.z-3.256)<.003);
 }
+for(const width of [390,1440,2048]){
+ const pose=homePose(1,width);
+ assert.equal(pose.x,0);
+ assert.equal(pose.r,0);
+}
+assert(Math.abs(blocks[2].min.x-blocks[0].max.x-.24)<1e-5);
+assert(Math.abs(blocks[1].min.z-blocks[0].max.z-.40)<1e-5);

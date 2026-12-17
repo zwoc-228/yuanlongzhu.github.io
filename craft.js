@@ -48,7 +48,7 @@ export function finish(color,kind='paper',opacity=1){
     `:''}
     ${kind==='opal'?`
       // Distance to the next face approximates the light path through the resin.
-      vec3 halfBox=vec3(.59,.335,.78);
+      vec3 halfBox=vec3(.545,.335,.695);
       vec3 ray=normalize(localP-localEye);
       vec3 exitT=(sign(ray)*halfBox-localP)/(ray+vec3(.00001));
       float path=max(0.,min(exitT.x,min(exitT.y,exitT.z)));
