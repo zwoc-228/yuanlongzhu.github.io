@@ -83,9 +83,7 @@ function syncHomeLabelsToObjects() {
     const label = labels[i];
     const r = getProjectedScreenBox(box);
     if (!label || !r) return;
-    const gap = innerWidth<=760?4:Math.max(14, Math.min(24, innerHeight * .022));
-    label.style.left = `${T.MathUtils.clamp(r.centerX, 95, innerWidth - 95)}px`;
-    label.style.top = `${T.MathUtils.clamp(r.maxY + gap, 90, innerHeight - 96)}px`;
+    Object.assign(label.style,{left:r.centerX+'px',top:r.minY+'px',width:r.width+'px',height:r.height+'px'});
   });
 }
 
@@ -241,7 +239,7 @@ function updateTransition(){
  const t=tr.duration?Math.min(1,(now-tr.started)/tr.duration):1;
  const amount=T.MathUtils.lerp(tr.from,tr.end,smooth(t));
  poseDock(amount,tr.targets);
- if(!tr.from){
+ if(tr.initial.some(v=>v.open||v.lift!=null)){
    const rest=1-smooth(Math.min(1,t*3));
    models.forEach((root,i)=>{
      const before=tr.initial[i];
@@ -347,7 +345,7 @@ function openPreview(record){
 
 function navigate(s, i = selected, push = true) {
   const previous=state;
-  if(s==='home')dockHover=-1;
+  if(s==='home'){dockHover=-1;models.forEach(m=>m.userData.zoom=1)}
   if(s==='home'&&i===3)i=1;
   if(s===state && i===selected && !document.body.classList.contains('detail-open'))return;
   hideProjectDetail();
@@ -436,7 +434,8 @@ function bindUI() {
   $('#dock-home').onclick=()=>navigate('home');
   document.querySelectorAll('[data-dock]').forEach(b=>b.onclick=()=>{
     const i=Number(b.dataset.dock);
-    if(state==='index'&&selected===i&&!document.body.classList.contains('detail-open')){
+    if(state==='index'&&selected===i&&document.body.classList.contains('detail-open'))return exitCase();
+    if(state==='index'&&selected===i){
       $('#category').scrollTo({top:0,behavior:reduced?'instant':'smooth'});return;
     }
     navigate('index',i);
@@ -447,11 +446,6 @@ function bindUI() {
     navigate('index',3);
     $('#category').scrollTop=0;
   };
-  $('#section-back').onclick=()=>{
-    if(history.state?.origin)return goBack();
-    navigate('home');
-  };
-
   $('#enter').onclick = () => navigate('index');
 
   document.querySelectorAll('[data-category]').forEach(b => b.onclick = () => navigate('index', +b.dataset.category));
@@ -467,13 +461,12 @@ function bindUI() {
     history.replaceState({state,selected},'', '#'+names[selected].toLowerCase()+'/index');
     hideProjectDetail();
   }
-  $('#detail-close').onclick = () => { exitCase();  runtime?.request(FRAME_RENDER); };
   $('#info').addEventListener('click', e => { if (e.target === $('#info')) $('#info').close(); });
   document.querySelectorAll('[data-dialog]').forEach(b => b.onclick = () => showInfo(b.dataset.dialog === 'about' ? 'Yuanlong Zhu' : 'Contact', b.dataset.dialog === 'about' ? 'Architecture, writing and research, 2021–2023.' : 'linkedin.com/in/yuanlongzhu'));
   window.addEventListener('keydown', e => {
     if (e.defaultPrevented || e.key !== 'Escape' || $('#info').open) return;
     if (document.body.classList.contains('detail-open')) { exitCase();  runtime?.request(FRAME_RENDER); return; }
-    if(state!=='home')$('#section-back').click();
+    if(state!=='home')history.state?.origin?goBack():navigate('home');
   });
   window.addEventListener('popstate', () => {
     pending=false;

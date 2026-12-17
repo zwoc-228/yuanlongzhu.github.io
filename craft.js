@@ -5,7 +5,7 @@ import {RoundedBoxGeometry} from './assets/RoundedBoxGeometry.js';
 // specular lobe, and whether thickness contributes a diffuse edge highlight.
 export function finish(color,kind='paper',opacity=1){
  const [roughness,coat,grain]={
-  paper:[.74,.025,.055],pages:[.81,.01,.05],board:[.52,.075,.082],mineral:[.48,.10,.045],
+  paper:[.74,.025,.055],pages:[.81,.01,.05],board:[.78,.012,.022],mineral:[.48,.10,.045],
   steel:[.255,.34,.012],silver:[.32,.18,.022],opal:[.18,.76,.012]
  }[kind];
  const translucent=opacity<1;
@@ -13,7 +13,7 @@ export function finish(color,kind='paper',opacity=1){
    opacity,transparent:translucent,depthWrite:!translucent,side:translucent?T.DoubleSide:T.FrontSide});
  if(kind==='steel')m.metalness=.57;
  if(kind==='silver')m.metalness=.72;
- if(kind==='board'){m.sheen=.51;m.sheenColor.set(0xb7d0da);m.sheenRoughness=.64;}
+ if(kind==='board'){m.sheen=.16;m.sheenColor.set(0xb7d0da);m.sheenRoughness=.88;}
  if(kind==='paper'){m.sheen=.18;m.sheenColor.set(0xfff7eb);m.sheenRoughness=.83;}
  if(kind==='opal'){m.ior=1.49;m.specularIntensity=1.0;m.clearcoatRoughness=.12;m.forceSinglePass=true;m.side=T.FrontSide;}
  m.customProgramCacheKey=()=>kind;
@@ -35,12 +35,12 @@ export function finish(color,kind='paper',opacity=1){
     ${kind==='board'?`
       float groove=exp(-pow(abs(localP.x+1.035)*43.,2.));
       float lip=exp(-pow(abs(localP.x+1.008)*55.,2.));
-      vec2 threads=localP.xz*440.;
+      vec2 threads=localP.xz*175.;
       float weave=sin(threads.x)*sin(threads.y)*(1.-smoothstep(1.,3.,length(fwidth(threads))));
-      outgoingLight*=1.-.19*groove+.09*lip+.045*weave;
+      outgoingLight*=1.-.105*groove+.046*lip+.018*weave;
     `:''}
     ${kind==='pages'?`
-      float line=localP.y*370.;
+      float line=localP.y*216.;
       outgoingLight*=1.-side*(.055+.07*sin(line)*(1.-smoothstep(1.,4.,fwidth(line)))+.12*pow(abs(heightRatio*2.-1.),5.));
     `:''}
     ${kind==='paper'?`

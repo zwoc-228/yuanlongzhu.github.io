@@ -73,3 +73,29 @@ for(const selected of [0,1,2,-1]){
 assert(advance(T,groups,true,1));
 assert(groups.every(g=>g.position.y===0));
 console.log('PASS: hover lift, return to rest, reduced motion and idle.');
+
+// Verify that the moving sheet maps back to its local origin and the
+// stationary sheet keeps its own shadow during the entire gesture.
+const {createContactShadows}=await import('../contact-shadows.js');
+const roots=createModels().map((model,i)=>{
+ const f=HOME_TRANSFORMS[i];
+ model.scale.set(f[2],f[3],f[5]);
+ return new T.Group().add(model);
+});
+const contacts=createContactShadows(roots);
+const paper=roots[2].children[0],sheet=paper.children[1];
+const steel=roots[1].children[0].getObjectByName('Steel'),baseY=steel.position.y;
+for(const t of [0,.5,1,.25,0]){
+ sheet.rotation.y=.042+t*.16;
+ sheet.position.x=.09+t*.17;
+ sheet.position.z=.09-t*.10;
+ steel.position.y=baseY+t*.165;
+ contacts.update();
+ paper.children.forEach((part,j)=>{
+   const inv=contacts.meshes[2].material.uniforms.invPlan.value[j];
+   const center=part.position.clone().applyMatrix4(paper.matrix).applyMatrix4(inv);
+   assert(center.length()<1e-6);
+ });
+ assert(Math.abs(contacts.meshes[1].material.uniforms.heights.value[1]-.165*t)<1e-6);
+}
+contacts.dispose();

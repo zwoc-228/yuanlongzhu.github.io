@@ -33,7 +33,6 @@
     <button id="dock-home">Home</button>
     <button data-dialog="about">Info</button>
   </nav>
-  <button id="section-back" hidden>Back</button>
 
   <div class="home-print" aria-hidden="true"></div>
   <main>
@@ -62,10 +61,9 @@
       <div id="index-content" class="index-content liquid-panel-dom"></div>
     </section>
       <article id="detail-card" class="detail-card" hidden aria-live="polite">
-        <button id="detail-close" class="detail-close" type="button" aria-label="Back to works">Back</button>
         <div class="detail-copy">
           <small id="detail-kicker"></small>
-          <h2 id="detail-title"></h2>
+          <h2 tabindex="-1" id="detail-title"></h2>
           <div id="detail-text"></div>
           <details class="project-credits"><summary>Project details</summary><div class="detail-meta"><span id="detail-category"></span><span id="detail-year"></span></div></details>
         </div>

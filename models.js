@@ -20,8 +20,8 @@ function notebook(){
  outline.closePath();
  const cover=new T.ExtrudeGeometry(outline,{depth:3.24,bevelSegments:3,bevelThickness:.008,bevelSize:.006,curveSegments:12});
  cover.translate(0,.006,-1.62);
- surface(g,'Cover',cover,finish(0x7198aa,'board'),0,0,0).userData.grounded=true;
- block(g,'Pages',finish(0xf5f0e6,'pages'),2.31,.239,3.176,.004,.043,0,.016);
+ surface(g,'Cover',cover,finish(0x66889a,'board'),0,0,0).userData.grounded=true;
+ block(g,'Pages',finish(0xf5f0e6,'pages'),2.29,.239,3.136,-.012,.043,0,.016);
  return g;
 }
 
@@ -46,7 +46,7 @@ function massing(){
 function studies(){
  const g=new T.Group();
  const lower=block(g,'Sheet',finish(0xc5d1d9),2.44,.041,3.16,-.09,.002,-.09,.011);
- const upper=block(g,'Sheet',finish(0xf7f3ea),2.44,.026,3.16,.09,.035,.09,.01);
+ const upper=block(g,'Sheet',finish(0xf7f3ea),2.44,.026,3.16,.09,.045,.09,.01);
  lower.rotation.y=-.042;
  upper.rotation.y=.042;
  lower.userData.grounded=upper.userData.grounded=true;
