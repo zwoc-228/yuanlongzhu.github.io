@@ -7,7 +7,7 @@ import { createContactShadows } from './contact-shadows.js';
 import { createModels } from './models.js';
 import { HOME_TRANSFORMS, homePose } from './scene-layout.js';
 import { PROJECT_RECORDS, names, cats, titles, subs, statements } from './content-data.js';
-import { openCase, applyViewState, syncFilterButtons, renderIndex, showProjectDetail, hideProjectDetail, showInfo } from './ui-view.js';
+import { rememberView, activateEntry, restoreView, pushView, openCase, applyViewState, syncFilterButtons, renderIndex, showProjectDetail, hideProjectDetail, showInfo } from './ui-view.js';
 import { createLiquidHeader } from './liquid-header.js';
 import { initUIMotion } from './ui-motion.js';
 import { createFrameRuntime, FRAME_ACTIVE, FRAME_RENDER, FRAME_REFLECTION } from './frame-runtime.js';
@@ -25,6 +25,7 @@ let liquidHeader, ground, hemisphereLight, fillLight;
 let models = [], home = [], homeHitBoxes = [], homeHeaderBoxes = [], contactShadows = null;
 let keyLight, keyCompanionLight;
 let transition = null;
+let graphicsLost=false;
 let resizePending = false, resizeDeadline = 0;
 
 const raycaster = new T.Raycaster();
@@ -227,7 +228,7 @@ function startTransition(){
  const end=state==='home'?0:1;
  const initial=models.map(m=>{
    m.userData.velocity=[0,0,0];
-   return {open:m.userData.open||0,y:m.position.y,pitch:m.children[0].rotation.x,roll:m.children[0].rotation.z,
+   return {zoom:m.userData.zoom??1,open:m.userData.open||0,pitch:m.children[0].rotation.x,roll:m.children[0].rotation.z,
     lift:m.children[0].getObjectByName('Steel')?.position.y};
  });
  transition={started:null,from:dockAmount,end,initial,targets:getTargets(),
@@ -240,13 +241,13 @@ function updateTransition(){
  tr.started??=now;
  const t=tr.duration?Math.min(1,(now-tr.started)/tr.duration):1;
  const amount=T.MathUtils.lerp(tr.from,tr.end,smooth(t));
+ if(!tr.end)models.forEach((root,i)=>root.userData.zoom=T.MathUtils.lerp(tr.initial[i].zoom,1,smooth(Math.min(1,t*3))));
  poseDock(amount,tr.targets);
  if(tr.initial.some(v=>v.open||v.lift!=null)){
    const rest=1-smooth(Math.min(1,t*3));
    models.forEach((root,i)=>{
      const before=tr.initial[i];
      if(before.open)articulate(root,i,before.open*rest);
-     root.position.y+=before.y*rest;
      root.children[0].rotation.set(before.pitch*rest,0,before.roll*rest);
      const steel=root.children[0].getObjectByName('Steel');
      if(steel?.userData.baseY!=null)steel.position.y+=(before.lift-steel.userData.baseY)*rest;
@@ -347,9 +348,10 @@ function openPreview(record){
 
 function navigate(s, i = selected, push = true) {
   const previous=state;
-  if(s==='home'){dockHover=-1;models.forEach(m=>m.userData.zoom=1)}
+  if(s==="home")dockHover=-1;
   if(s==='home'&&i===3)i=1;
   if(s===state && i===selected && !document.body.classList.contains('detail-open'))return;
+  if(push)rememberView();
   hideProjectDetail();
 
   document.body.style.setProperty('--reveal',s==='preview'&&!reduced&&models.length?0:1);
@@ -360,8 +362,8 @@ function navigate(s, i = selected, push = true) {
   applyViewState({ state, selected, names, cats, statements, filter, onFilter: handleFilter, onPreviewOpen: openPreview });
   drawIndex();
   
-  if (push) history.pushState({ state, selected, origin:previous }, '', state === 'home' ? '#home' : i===3?'#work':'#' + names[i].toLowerCase() + '/' + state);
-  if(models.length&&runtime&&contactShadows&&!(previous==='index'&&state==='index')){
+  if (push) pushView({ state, selected, origin:previous }, state === 'home' ? '#home' : i===3?'#work':'#' + names[i].toLowerCase() + '/' + state);
+  if(!graphicsLost&&models.length&&runtime&&contactShadows&&!(previous==='index'&&state==='index')){
     startTransition();
     updateTransition();
     drawFrame();
@@ -378,12 +380,12 @@ function readHash(push = false, immediate = false) {
   const legacy={'lagging-dam':'information-relays',atmosphere:'information-relays','echoes-of-history':'reimagine-everydayness','edited-narrative':'reimagine-everydayness',energy:'resource-paradox'};
   if(Object.hasOwn(legacy,h[1])){
     h[1]=legacy[h[1]];h[0]='architecture';
-    history.replaceState(null,'','#'+h.join('/'));
+    history.replaceState({viewId:history.state?.viewId},'','#'+h.join('/'));
   }
   const i = names.findIndex(x => x.toLowerCase() === h[0]);
   const all=h[0]==='work'||(history.state?.returnMode==='work'&&history.state?.caseId===h[1]);
   const nextState=all||i>=0?'index':'home';
-  if(h[1]==='preview'&&i>=0)history.replaceState({state:'index',selected:i},'','#'+h[0]+'/index');
+  if(h[1]==='preview'&&i>=0)history.replaceState({state:'index',selected:i,viewId:history.state?.viewId},'','#'+h[0]+'/index');
   const index=PROJECT_RECORDS[i]?.findIndex(r=>r.id===h[1])??-1;
   const open=()=>{if(index>=0)showProjectDetail({...PROJECT_RECORDS[i][index],selected:i,index})};
   const nextSelected = all?3:i<0?(selected===3?1:selected):i;
@@ -415,6 +417,7 @@ function readHash(push = false, immediate = false) {
 
 function bindUI() {
   history.scrollRestoration='manual';
+  activateEntry();
   const print=document.querySelector('.home-print');
   document.querySelectorAll('.object-label').forEach((b,i)=>{
     const pick=()=>print.dataset.focus=i;
@@ -439,7 +442,10 @@ function bindUI() {
   $('#dock-home').onclick=()=>navigate('home');
   document.querySelectorAll('[data-dock]').forEach(b=>b.onclick=()=>{
     const i=Number(b.dataset.dock);
-    if(state==='index'&&selected===i&&document.body.classList.contains('detail-open')&&history.state?.returnMode==='index')return exitCase();
+    if(document.body.classList.contains('detail-open')){
+      if(selected===i&&history.state?.returnMode==='index')return exitCase();
+      return navigate('index',i);
+    }
     if(state==='index'&&selected===i){
       $('#category').scrollTo({top:0,behavior:reduced?'instant':'smooth'});return;
     }
@@ -464,20 +470,33 @@ function bindUI() {
   function exitCase(){
     if(history.state?.caseId&&history.state?.returnMode){goBack();return}
     const i=names.findIndex(n=>location.hash.startsWith('#'+n.toLowerCase()+'/'));
-    history.replaceState({state,selected:i},'', '#'+names[i].toLowerCase()+'/index');
+    if(i<0)return navigate('home');
+    history.replaceState({state,selected:i,viewId:history.state?.viewId},'', '#'+names[i].toLowerCase()+'/index');
     readHash(false);
   }
   $('#info').addEventListener('click', e => { if (e.target === $('#info')) $('#info').close(); });
   document.querySelectorAll('[data-dialog]').forEach(b => b.onclick = () => showInfo(b.dataset.dialog === 'about' ? 'Yuanlong Zhu' : 'Contact', b.dataset.dialog === 'about' ? 'Architecture, writing and research, 2021–2023.' : 'linkedin.com/in/yuanlongzhu'));
   window.addEventListener('keydown', e => {
-    if (e.defaultPrevented || e.key !== 'Escape' || $('#info').open) return;
+    if(e.defaultPrevented||$('#info').open||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+    if(state==='index'&&['PageDown','PageUp','Home','End'].includes(e.key)){
+      const panel=$(document.body.classList.contains('detail-open')?'#detail-card':'#category');
+      const step=Math.max(64,panel.clientHeight-180);
+      const top={PageDown:panel.scrollTop+step,PageUp:panel.scrollTop-step,Home:0,End:panel.scrollHeight}[e.key];
+      e.preventDefault();
+      panel.scrollTo({top,behavior:reduced||e.repeat?'instant':'smooth'});
+      return;
+    }
+    if(e.key!=='Escape')return;
     if (document.body.classList.contains('detail-open')) { exitCase();  runtime?.request(FRAME_RENDER); return; }
     if(state!=='home')history.state?.origin?goBack():navigate('home');
   });
   window.addEventListener('popstate', () => {
     pending=false;
+    rememberView();
+    activateEntry();
     if($('#info').open)$('#info').close();
     readHash(false);
+    restoreView();
   });
 
 }
@@ -507,13 +526,23 @@ function bindSceneInput() {
     if(state==='preview')navigate('index',selected);
     else navigate('index', bestIndex);
   });
-  renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); runtime.setPaused(true); $('#failure').hidden = false; });
+  renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault();
+    graphicsLost=true;
+    runtime.setPaused(true);
+    transition=null;
+    document.body.classList.remove('is-transitioning');
+    document.documentElement.dataset.renderer='fallback';
+    document.documentElement.dataset.boot='ready'; });
   renderer.domElement.addEventListener('webglcontextrestored', () => {
+    graphicsLost=false;
+    delete document.documentElement.dataset.renderer;
+    layout(false);
+    settleModels();
     markStaticShadowsDirty();
-    $('#failure').hidden=true;runtime.setPaused(document.hidden);runtime.request(FRAME_RENDER|FRAME_REFLECTION);
+    $('#failure').hidden=true;runtime.setPaused(document.hidden||graphicsLost);runtime.request(FRAME_RENDER|FRAME_REFLECTION);
   });
   document.addEventListener('visibilitychange', () => {
-    runtime.setPaused(document.hidden);
+    runtime.setPaused(document.hidden||graphicsLost);
     if (!document.hidden) runtime.renderWithReflection();
   });
   window.addEventListener('pageshow', () => {
@@ -599,7 +628,7 @@ async function init() {
 
     // Expose only the complete warmed scene, then start the event-driven runtime.
     document.documentElement.dataset.sceneReady = 'true';
-    runtime.setPaused(document.hidden);
+    runtime.setPaused(document.hidden||graphicsLost);
     runtime.request(FRAME_RENDER | FRAME_REFLECTION | FRAME_ACTIVE);
     setTimeout(() => {
       document.documentElement.dataset.boot = 'ready';
@@ -607,6 +636,10 @@ async function init() {
 
   } catch (e) {
     console.error(e);
+    graphicsLost=true;
+    transition=null;
+    document.body.classList.remove('is-transitioning');
+    runtime?.setPaused(true);
     document.documentElement.dataset.boot = 'ready';
     document.documentElement.dataset.renderer='fallback';
     $('#failure').textContent='Original portfolio images · 3D unavailable on this device';

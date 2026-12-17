@@ -195,7 +195,7 @@ html:not([data-renderer=fallback]) .object-label em{position:absolute;clip-path:
 @media(max-width:760px){
  .index #detail-card{padding-inline:16px;scrollbar-gutter:auto}
  .folio :is(.opening,.duet,.essay,.sequence,.asymmetric),.folio[data-page="227"] .duet{grid-template-columns:minmax(0,1fr);gap:30px}
- .folio .opening .prose{order:-1}
+ 
  .folio .prose,.folio>h2{padding-inline:5px}
  .folio .source-t{font-size:clamp(38px,10.5vw,58px)}
  .folio .study .prose{margin-top:18px}
@@ -204,3 +204,35 @@ html:not([data-renderer=fallback]) .object-label em{position:absolute;clip-path:
  .folio .art img{border-radius:0}
 }
 .caption-pair{display:grid;grid-template-columns:1fr 1fr;text-align:center}
+
+/* Keep the model labels inside the touch target without shifting its 3D center. */
+.model-dock button::after{content:'';position:absolute;inset:-7px 0 -22px}
+.index #category,.index #detail-card{scroll-padding-bottom:calc(78px + var(--foot));overflow-x:hidden}
+.index #category{scrollbar-gutter:stable}
+.folio .placeholder{width:100%}
+.folio .prose,.folio figcaption,.folio h2{overflow-wrap:anywhere}
+.folio .source-m{white-space:normal}
+.folio img{max-width:100%}
+.folio .art{align-self:start}
+.folio .diagram-labels{user-select:none}
+html[data-renderer=fallback] #scene{display:none}
+html[data-renderer=fallback] body.home .object-label{width:auto!important;height:auto!important;min-height:44px}
+html[data-renderer=fallback] .model-dock span{top:50%;translate:-50% -50%}
+html[data-renderer=fallback] .index{--nav-space:calc(var(--model-top) + var(--model-size) + 12px)}
+@media(max-width:760px){
+ 
+ .folio .opening > .art{max-width:min(100%,47svh);margin:auto}
+ .folio .essay{margin-inline:auto}
+ .folio .source-t{font-size:clamp(36px,10vw,56px)}
+ .folio .source-m{font-size:14px}
+ .folio .prose .art{margin-inline:auto}
+ .folio .source-p{line-height:1.52}
+ .detail-open .page-actions button{min-width:clamp(44px,16vw,56px)}
+}
+@media(max-height:480px){
+ :root{--model-top:5px;--model-size:34px;--nav-space:68px;--foot:max(5px,env(safe-area-inset-bottom))}
+ .index #category,.index #detail-card{padding-top:var(--nav-space)}
+}
+@media(prefers-reduced-motion:reduce){
+ .work,.frame img,.site-header,.site-header:before,#menu,#menu-toggle,.model-dock span{transition:none}
+}

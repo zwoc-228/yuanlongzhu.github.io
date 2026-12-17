@@ -21,6 +21,7 @@ assert.equal(PORTFOLIO_ASSETS.length,81);
 assert.equal(new Set(PORTFOLIO_ASSETS).size,81);
 for(const r of ORDER){
  for(const [index,p] of r.pages.entries()){
+  for(const [,value] of [...p.copy,...p.labels])assert(compact(text[p.key]).includes(compact(value)),p.key);
   const ids=p.copy.flatMap(a=>a[2]).concat(p.labels.map(a=>a[0]));
   assert.deepEqual(ids.sort((a,b)=>a-b),Array.from({length:p.total},(_,i)=>i));
   const root=renderSpread(p,index,r.title);
@@ -41,3 +42,34 @@ for(const r of ORDER){
  }
 }
 console.log('PASS: 54 source pages, all text blocks and 81 ordered figure groups.');
+
+// Simulate list -> project -> next project, back twice, forward once.
+const {activateEntry,pushView,rememberView,restoreView}=await import('../ui-view.js');
+const panel={scrollTop:0,scrollTo({top}){this.scrollTop=top}};
+let detail=false;
+document.body={classList:{contains:()=>detail}};
+document.querySelector=()=>panel;
+globalThis.history={state:null,replaceState(data){this.state=data},pushState(data){this.state=data}};
+activateEntry();
+const listing=history.state;
+panel.scrollTop=342;
+rememberView();
+pushView({caseId:'a'},'#architecture/a');
+const first=history.state;
+detail=true;
+restoreView();
+assert.equal(panel.scrollTop,0);
+panel.scrollTop=1250;
+rememberView();
+pushView({caseId:'b'},'#architecture/b');
+restoreView();
+assert.equal(panel.scrollTop,0);
+for(const [target,y] of [[first,1250],[listing,342],[first,1250]]){
+ history.state=target;
+ rememberView();
+ activateEntry();
+ detail=!!target.caseId;
+ restoreView();
+ assert.equal(panel.scrollTop,y);
+}
+console.log('PASS: independent history positions for list, detail, next, back and forward.');

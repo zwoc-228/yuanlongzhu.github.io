@@ -17,7 +17,9 @@ const run=new Function('T','models','home','camera','innerWidth','innerHeight','
  ${snippet}
  for (const route of ['index','home','index','home']){
    state=route;
+   const dockPositions=models.map(root=>root.position.clone());
    startTransition();updateTransition();
+   if(route==="home"&&!reduced)models.forEach((root,i)=>assert(root.position.distanceTo(dockPositions[i])<1e-6,"No jump on first return frame"));
    now+=340;updateTransition();
    if(!reduced)assert(Math.abs(dockAmount-.5)<.001);
    now+=340;updateTransition();

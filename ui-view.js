@@ -121,7 +121,7 @@ export function renderIndex({ state, selected, filter, cats, titles, subs, onOpe
     if(record.cover)frame.append(pageImage(record.pages[0].art[0],wrap.childElementCount<2));
     else{
       frame.className='frame paper';
-      frame.textContent=clean(record.pages[0].copy[2][1]).split('. ')[0]+'.';
+      frame.textContent=clean(record.pages[0].copy[2][1]).match(/^[^.]+\./)[0];
     }
     const foot=document.createElement('div'),title=document.createElement('span');
     foot.className='caption';
@@ -155,7 +155,23 @@ function pageImage([src,width,height],eager,alt=''){
   img.alt=alt;
   img.loading=eager?'eager':'lazy';
   img.decoding='async';
-  img.onerror=()=>img.replaceWith(element('div','placeholder','Placeholder'));
+  img.onerror=()=>{
+    if(!img.isConnected)return;
+    if(!img.dataset.retry){
+      img.dataset.retry='1';
+      img.src=src+'?retry=1';
+      return;
+    }
+    const retry=element('button','placeholder','Placeholder');
+    retry.style.aspectRatio=width+'/'+height;
+    retry.setAttribute('aria-label','Retry image');
+    retry.onclick=()=>{
+      retry.replaceWith(img);
+      img.src=src+'?retry='+Date.now();
+    };
+    if(img.closest('button'))img.replaceWith(element('span','placeholder','Placeholder'));
+    else img.replaceWith(retry);
+  };
   img.src=src;
   return img;
 }
@@ -233,7 +249,9 @@ export function renderSpread(page,index,title){
     if(body.length)add(prose(body));
     add(fig(0));
   }
-  if(labels.length)add(element('div','diagram-labels',labels.map(l=>clean(l[1])).join('\n')));
+  if(labels.length){
+    add(element('div','diagram-labels',labels.map(l=>clean(l[1])).join('\n')));
+  }
   return section;
 }
 export function showProjectDetail(record){
@@ -252,7 +270,7 @@ export function showProjectDetail(record){
   heading.textContent=record.title;
   document.title=record.title+' — Yuanlong Zhu';
   plates.replaceChildren(...record.pages.map((page,i)=>renderSpread(page,i,record.title)));
-  card.scrollTo({top:history.state?.y||0,behavior:'instant'});
+  restoreView();
   heading.focus({preventScroll:true});
   arrive(plates,24);
 }
@@ -268,7 +286,10 @@ export function hideProjectDetail() {
   document.title=document.querySelector('#category-title').textContent+' — Yuanlong Zhu';
   card.dataset.phase = 'exit';
   document.body.classList.remove('detail-open');
-  detailOpener?.focus({preventScroll:true});
+  if(detailOpener?.isConnected)detailOpener.focus({preventScroll:true});
+  else document.querySelector('.model-dock [aria-current],.work')?.focus({preventScroll:true});
+  detailOpener=null;
+  document.querySelector('#project-plates').replaceChildren();
   card.hidden=true;
   arrive(document.querySelector('#index-content'),-12);
   card.dataset.phase='idle';
@@ -294,12 +315,35 @@ export function showInfo(title, text) {
   dialog.showModal();
 }
 
+// Each history entry owns its scroll offset, including repeated visits to one project.
+let entry=0,serial=0;
+const viewKey=()=>globalThis.crypto?.randomUUID?.()??Date.now()+'-'+(++serial);
+const offsets=new Map();
+export function rememberView(){
+  const detail=document.body.classList.contains('detail-open');
+  const container=document.querySelector(detail?'#detail-card':'#category');
+  if(entry&&!container.hidden)offsets.set(entry,container.scrollTop);
+}
+export function activateEntry(){
+  if(!history.state?.viewId)history.replaceState({...history.state,viewId:viewKey()},'');
+  entry=history.state.viewId;
+}
+export function pushView(data,url){
+  const viewId=viewKey();
+  history.pushState({...data,viewId},'',url);
+  entry=viewId;
+}
+export function restoreView(){
+  const detail=document.body.classList.contains('detail-open');
+  const container=document.querySelector(detail?'#detail-card':'#category');
+  if(!container.hidden)container.scrollTo({top:offsets.get(entry)??history.state?.y??0,behavior:'instant'});
+}
 export function openCase(record){
   const part=['writing','architecture','research'][record.selected];
   const previous=document.body.classList.contains('detail-open');
-  if(previous)history.replaceState({...history.state,y:document.querySelector('#detail-card').scrollTop},'');
+  rememberView();
   const returnMode=previous?'detail':location.hash==='#work'?'work':'index';
-  history.pushState({caseId:record.id,returnMode},'', '#'+part+'/'+record.id);
+  pushView({caseId:record.id,returnMode},'#'+part+'/'+record.id);
   showProjectDetail(record);
 }
 
