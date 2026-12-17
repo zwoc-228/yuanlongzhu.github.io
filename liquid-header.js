@@ -14,7 +14,7 @@ export function createLiquidHeader(){
  }
  function defer(ms){clearTimeout(timer);timer=setTimeout(()=>expand(false),ms)}
  el.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')expand(true)});
- el.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')defer(380)});
+ el.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!menu.querySelector(':focus-visible'))defer(380)});
  toggle.onclick=e=>{
    expand(true);
    if(e.detail===0)menu.querySelector('button').focus();

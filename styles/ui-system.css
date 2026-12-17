@@ -236,3 +236,12 @@ html[data-renderer=fallback] .index{--nav-space:calc(var(--model-top) + var(--mo
 @media(prefers-reduced-motion:reduce){
  .work,.frame img,.site-header,.site-header:before,#menu,#menu-toggle,.model-dock span{transition:none}
 }
+
+/* Animate the glass, keeping the two hit areas stationary from pointer entry. */
+.home .site-header{width:172px;pointer-events:none;transition:none}
+.home .site-header:before{inset:10px 45px;pointer-events:none}
+.home .site-header.open:before{inset:0}
+.home .site-header:not(.open) #menu-toggle{inset:0 39px;pointer-events:auto}
+.home .site-header.open #menu{pointer-events:auto;transition-delay:0s}
+.home .site-header.open{pointer-events:auto}
+.home .site-header #menu{gap:8px}
