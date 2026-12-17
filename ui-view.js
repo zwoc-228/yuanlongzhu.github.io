@@ -53,7 +53,7 @@ export function applyViewState({ state, selected, names, cats, statements = [], 
   if (title) title.textContent = names[selected]||'Work';
   if (statement) statement.textContent = statements[selected] || '';
 
-  document.querySelectorAll('#sections button').forEach((b,i)=>b.setAttribute('aria-pressed',String(+b.dataset.section===selected)));
+  category.dataset.group=selected;
   const roleMap = [2, 0, 1];
   document.querySelectorAll('.profession [data-role-index]').forEach((node) => {
     node.classList.toggle('active', state !== 'home' && Number(node.dataset.roleIndex) === roleMap[selected]);
@@ -247,7 +247,7 @@ export function hideProjectDetail() {
   clearTimeout(detailExitTimer);
   document.querySelector('#category').inert=false;
   document.querySelector('#scene').inert=false;
-  highlightModel(Number(document.querySelector('#sections [aria-pressed=true]')?.dataset.section));
+  highlightModel(Number(document.querySelector('#category').dataset.group));
   card.inert = true;
   document.title=document.querySelector('#category-title').textContent+' — Yuanlong Zhu';
   card.dataset.phase = 'exit';

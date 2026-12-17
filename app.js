@@ -187,6 +187,29 @@ function hoverModel(index,event){
  if(!reduced)runtime?.request(FRAME_ACTIVE);
 }
 
+// Rotate the upper board around its spine. Keep the page block and base flat.
+function articulate(root,index,amount){
+ const model=root.children[0];
+ root.userData.open=amount;
+ if(index===0){
+   const geo=model.getObjectByName('Cover').geometry;
+   const {position:p,normal:n}=geo.attributes;
+   const rest=geo.userData.closed??={p:p.array.slice(),n:n.array.slice()};
+   const angle=amount*.205,c=Math.cos(angle),s=Math.sin(angle);
+   for(let k=0;k<p.count;k++){
+     const j=k*3,x=rest.p[j],y=rest.p[j+1];
+     if(y<.26||x< -1.115)continue;
+     p.setXY(k,-1.11+(x+1.11)*c-(y-.287)*s,.287+(x+1.11)*s+(y-.287)*c);
+     n.setXY(k,rest.n[j]*c-rest.n[j+1]*s,rest.n[j]*s+rest.n[j+1]*c);
+   }
+   p.needsUpdate=n.needsUpdate=true;
+ }else if(index===2){
+   const sheet=model.children[1];
+   sheet.rotation.y=.042+amount*.16;
+   sheet.position.x=.09+amount*.17;
+   sheet.position.z=.09-amount*.10;
+ }
+}
 function updateLift(dt){
  let moved=false,active=false;
  for(const [index,m] of models.entries()){
@@ -208,12 +231,13 @@ function updateLift(dt){
    if(index===1){
      const block=m.children[0].getObjectByName('Steel');
      block.userData.baseY??=block.position.y;
-     follow(block.position,'y',0,block.userData.baseY+(over?.105:0),17);
+     follow(block.position,'y',0,block.userData.baseY+(over?.165:0),14);
      continue;
    }
-   follow(m.position,'y',0,over?.115:0,over?19:15);
-   follow(tilt,'x',1,over?-.032*aimY:0,over?17:21);
-   follow(tilt,'z',2,over?.036*aimX:0,over?17:21);
+   m.userData.open??=0;
+   const last=m.userData.open;
+   follow(m.userData,'open',0,over?1:0,over?14:16);
+   if(last!==m.userData.open)articulate(m,index,m.userData.open);
  }
  if(!moved)return 0;
  syncContactShadows();
@@ -265,11 +289,12 @@ function poseDock(amount,targets){
  planCamera.projectionMatrixInverse.copy(p).invert();
  models.forEach((root,i)=>{
    const t=targets[i];
-   const move=smooth(amount),turn=1-(1-amount)**2;
-   const shrink=1-(1-amount)**2.6;
+   const move=amount,turn=1-(1-amount)**1.5;
+   const shrink=1-(1-amount)**1.65;
    root.position.lerpVectors(t.origin,t.destination,move);
    root.quaternion.slerpQuaternions(t.orientation,t.top,turn);
-   root.scale.setScalar(T.MathUtils.lerp(t.size,t.scale,shrink));
+   root.userData.planScale=t.scale;
+   root.scale.setScalar(T.MathUtils.lerp(t.size,t.scale*(root.userData.zoom??1),shrink));
    root.children[0].rotation.set(0,0,0);
    const steel=root.children[0].getObjectByName('Steel');
    if(steel&&steel.userData.baseY!=null)steel.position.y=steel.userData.baseY;
@@ -283,7 +308,7 @@ function startTransition(){
  const end=state==='home'?0:1;
  const initial=models.map(m=>{
    m.userData.velocity=[0,0,0];
-   return {y:m.position.y,pitch:m.children[0].rotation.x,roll:m.children[0].rotation.z,
+   return {open:m.userData.open||0,y:m.position.y,pitch:m.children[0].rotation.x,roll:m.children[0].rotation.z,
     lift:m.children[0].getObjectByName('Steel')?.position.y};
  });
  transition={started:null,from:dockAmount,end,initial,targets:getTargets(),
@@ -301,6 +326,7 @@ function updateTransition(){
    const rest=1-smooth(Math.min(1,t*3));
    models.forEach((root,i)=>{
      const before=tr.initial[i];
+     if(before.open)articulate(root,i,before.open*rest);
      root.position.y+=before.y*rest;
      root.children[0].rotation.set(before.pitch*rest,0,before.roll*rest);
      const steel=root.children[0].getObjectByName('Steel');
@@ -317,6 +343,24 @@ function updateTransition(){
  return FRAME_RENDER|(t<1?FRAME_ACTIVE:FRAME_REFLECTION);
 }
 
+let dockHover=-1;
+function animateSlots(dt){
+ let moving=false,dirty=false;
+ for(const [i,root] of models.entries()){
+   const button=document.querySelector('[data-dock="'+i+'"]');
+   const target=!reduced&&dockHover===i?1.28:button.hasAttribute('aria-current')?1.09:1;
+   const old=root.userData.zoom??1;
+   let z=target+(old-target)*Math.exp(-dt*16);
+   if(Math.abs(z-target)<.001)z=target;
+   if(z!==old){
+     root.userData.zoom=z;
+     root.scale.setScalar(root.userData.planScale*z);
+     dirty=true;
+   }
+   if(z!==target)moving=true;
+ }
+ return (dirty?FRAME_RENDER:0)|(moving?FRAME_ACTIVE:0);
+}
 function updateScene(dt, now) {
   let flags = 0;
   if (resizePending) {
@@ -330,7 +374,8 @@ function updateScene(dt, now) {
     }
   }
 
-  if(state!=='home'||transition)return flags|updateTransition(dt);
+  if(transition)return flags|updateTransition(dt);
+  if(state==='index')return flags|animateSlots(dt);
   return flags|updateLift(dt);
 }
 
@@ -383,6 +428,7 @@ function openPreview(record){
 
 function navigate(s, i = selected, push = true) {
   const previous=state;
+  if(s==='home')dockHover=-1;
   if(!reduced&&previous==='index'&&s!=='index'){
     const layer=$('#category'),copy=layer.cloneNode(true);
     copy.removeAttribute('id');copy.className='departing';copy.inert=true;
@@ -408,7 +454,7 @@ function navigate(s, i = selected, push = true) {
   if(state==='preview'){
     $('#preview-works a')?.focus({preventScroll:true});
   }
-  else if(state==='index')$('#sections button[aria-pressed=true]')?.focus({preventScroll:true});
+  else if(state==='index')$('.model-dock [aria-current]')?.focus({preventScroll:true});
   else if(previous==='index')document.querySelectorAll('[data-category]')[i]?.focus({preventScroll:true});
 }
 function readHash(push = false, immediate = false) {
@@ -465,6 +511,15 @@ function bindUI() {
     b.addEventListener('pointerleave',()=>hoverModel(-1));
     b.addEventListener('focus',pick);
   });
+  const buttons=document.querySelectorAll('[data-dock]');
+  function point(i){dockHover=i;runtime?.request(FRAME_ACTIVE)}
+  buttons.forEach((b,i)=>{
+    b.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')point(i)});
+    b.addEventListener('pointerleave',()=>point(-1));
+    b.addEventListener('focus',()=>{if(b.matches(':focus-visible'))point(i)});
+    b.addEventListener('blur',()=>point(-1));
+  });
+  new MutationObserver(()=>runtime?.request(FRAME_ACTIVE)).observe($('.model-dock'),{subtree:true,attributes:true,attributeFilter:['aria-current']});
   $('#dock-home').onclick=()=>navigate('home');
   document.querySelectorAll('[data-dock]').forEach(b=>b.onclick=()=>{
     const i=Number(b.dataset.dock);
@@ -483,7 +538,7 @@ function bindUI() {
     if(history.state?.origin)return goBack();
     navigate('home');
   };
-  document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>navigate('index',+b.dataset.section));
+
   $('#enter').onclick = () => navigate('index');
 
   document.querySelectorAll('[data-category]').forEach(b => b.onclick = () => navigate('index', +b.dataset.category));

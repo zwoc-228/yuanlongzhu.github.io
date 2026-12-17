@@ -44,7 +44,7 @@ for(const [w,h] of [[390,844],[768,1024],[1024,768],[1440,900],[1920,1080]]){
 }
 console.log('PASS: studio models, finite buffers, sweep continuity, shared header alignment.');
 const source=fs.readFileSync('app.js','utf8');
-const lift=source.slice(source.indexOf('function updateLift('),source.indexOf('function pickModel('));
+const lift=source.slice(source.indexOf('function articulate('),source.indexOf('function pickModel('));
 const advance=new Function('T','models','reduced','hoveredModel',`
  const aimX=.8,aimY=-.6;
  const FRAME_RENDER=1,FRAME_REFLECTION=2,FRAME_ACTIVE=4;
@@ -57,12 +57,13 @@ const groups=createModels().map(m=>new T.Group().add(m));
 const pieces=groups[1].children[0].children.map(m=>[m,m.position.y]);
 for(const selected of [0,1,2,-1]){
  assert(advance(T,groups,false,selected));
- for(const [m,y] of pieces)assert.equal(m.position.y,y+(m.name==='Steel'&&selected===1?.105:0));
- groups.forEach((g,i)=>{
-   assert.equal(g.children[0].rotation.z,i===selected&&i!==1?.036*.8:0);
-   assert.equal(g.children[0].rotation.x,i===selected&&i!==1?.032*.6:0);
- });
- groups.forEach((g,i)=>assert.equal(g.position.y,i===selected&&i!==1?.115:0));
+ for(const [m,y] of pieces)assert.equal(m.position.y,y+(m.name==='Steel'&&selected===1?.165:0));
+ const cover=groups[0].children[0].getObjectByName('Cover').geometry.attributes.position;
+ let high=0;
+ for(let j=0;j<cover.count;j++)high=Math.max(high,cover.getY(j));
+ assert(selected===0?high>.7:high<.33);
+ assert.equal(groups[2].children[0].children[1].rotation.y,.042+(selected===2?.16:0));
+ assert(groups.every(g=>g.position.y===0));
 }
 assert(advance(T,groups,true,1));
 assert(groups.every(g=>g.position.y===0));

@@ -10,7 +10,7 @@ assert.match(src,/navigate\('index', \+b.dataset.category\)/);
 const snippet=src.slice(src.indexOf('let dockAmount='),src.indexOf('function updateScene('));
 const run=new Function('T','models','home','camera','innerWidth','innerHeight','reduced','assert',`
  let state='home',transition,now=0;
- const slot=i=>({top:innerHeight-100,left:innerWidth/2-90+i*60,width:60,height:60});
+ const slot=i=>({top:18,left:innerWidth/2-90+i*60,width:60,height:60});
  const performance={now:()=>now}, document={querySelector:s=>({getBoundingClientRect:()=>slot(Number(s.match(/[012]/)[0]))}),documentElement:{dataset:{}},body:{classList:{add(){},remove(){}},style:{setProperty(){}}}};
  const floorReflection=null,runtime=null,FRAME_ACTIVE=4,FRAME_RENDER=1,FRAME_REFLECTION=2;
  const syncContactShadows=()=>{},markStaticShadowsDirty=()=>{}, smooth=t=>t*t*(3-2*t);
