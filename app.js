@@ -30,7 +30,9 @@ let resizePending = false, resizeDeadline = 0;
 const raycaster = new T.Raycaster();
 const pointer = new T.Vector2();
 const hitPoint = new T.Vector3();
-let hoveredModel=-1;
+let hoveredModel=-1,keyboardNav=false;
+window.addEventListener('keydown',()=>{keyboardNav=true},true);
+window.addEventListener('pointerdown',()=>{keyboardNav=false},true);
 const pointerHover=matchMedia('(any-hover:hover) and (any-pointer:fine)');
 function drawFrame() {
   if (!renderer || !scene || !camera) return;
@@ -364,6 +366,7 @@ function navigate(s, i = selected, push = true) {
     updateTransition();
     drawFrame();
   }
+  if(!keyboardNav)return;
   if(state==='preview'){
     $('#preview-works a')?.focus({preventScroll:true});
   }

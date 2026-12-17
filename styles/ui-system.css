@@ -105,6 +105,8 @@ html[data-renderer=fallback] .object-label{position:static;transform:none;min-wi
 .model-dock,.page-actions{position:fixed;left:50%;translate:-50% 0;z-index:42;display:flex;align-items:center}
 body.home :is(.model-dock,.page-actions){visibility:hidden;pointer-events:none}
 .model-dock{top:var(--model-top);gap:clamp(10px,1.3vw,26px)}
+.model-dock button:focus-visible{outline:none}
+.model-dock button:focus-visible span{outline:2px solid #345a6a;outline-offset:3px;border-radius:3px}
 .model-dock button{position:relative;width:clamp(82px,6.1vw,104px);height:var(--model-size);outline-offset:6px}
 .model-dock span{position:absolute;top:calc(100% + 2px);left:50%;translate:-50% 0;font:400 13px/1.25 var(--type);letter-spacing:-.022em;color:#656963;transition:color .2s}
 .model-dock button:is([aria-current],:hover,:focus-visible) span{color:#121714}
