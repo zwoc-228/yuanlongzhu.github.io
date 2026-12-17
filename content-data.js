@@ -1,10 +1,10 @@
-import {text} from './page-text.js';
+import {stories} from './story-data.js';
 function project(id,title,prefix,start,end){
  const pages=Array.from({length:end-start+1},(_,i)=>{
   const key=prefix+(start+i);
-  return {key,image:'assets/spreads/'+key+'.webp',text:text[key]??''};
+  return {key,...stories[key]};
  });
- return {id,title,pages,cover:pages[0].image};
+ return {id,title,pages,cover:pages[0].art[0]?.[0]};
 }
 const writing=[project('preface','Portfolio preface','2',2,2)];
 const built=[
@@ -19,4 +19,4 @@ const research=[project('spectacle','Famous for 15 minutes','2',23,27)];
 export const PROJECT_RECORDS=[writing,built,research],names=['Writing','Architecture','Research'],cats=[[],[],[]],titles=PROJECT_RECORDS.map(g=>g.map(r=>r.title)),subs=[],statements=[];
 export const ORDER=[1,0,2].flatMap(selected=>PROJECT_RECORDS[selected].map((r,index)=>({...r,selected,index})));
 ORDER.splice(3,0,...ORDER.splice(6,1));
-export const PORTFOLIO_ASSETS=ORDER.flatMap(r=>r.pages.map(p=>p.image));
+export const PORTFOLIO_ASSETS=ORDER.flatMap(r=>r.pages.flatMap(p=>p.art.map(a=>a[0])));

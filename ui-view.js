@@ -118,7 +118,11 @@ export function renderIndex({ state, selected, filter, cats, titles, subs, onOpe
     button.dataset.id=record.id;
     const frame=document.createElement('div');
     frame.className='frame';
-    frame.append(pageImage(record.pages[0],wrap.childElementCount<2));
+    if(record.cover)frame.append(pageImage(record.pages[0].art[0],wrap.childElementCount<2));
+    else{
+      frame.className='frame paper';
+      frame.textContent=clean(record.pages[0].copy[2][1]).split('. ')[0]+'.';
+    }
     const foot=document.createElement('div'),title=document.createElement('span');
     foot.className='caption';
     title.textContent=record.title;
@@ -137,19 +141,100 @@ function arrive(node,distance=18){
   if(!reducedMotion.matches)node.animate([{transform:'translateY('+distance+'px)'},{transform:'translateY(0)'}],
    {duration:410,easing:'cubic-bezier(.22,1,.36,1)'});
 }
-function pageImage(page,eager){
-  const img=new Image(2679,1895);
-  img.alt='';
+function clean(s){
+  return s.replace(/\u00ad\s*/g,'').replace(/\s+/g,' ').trim();
+}
+function element(tag,cls,...children){
+  const node=document.createElement(tag);
+  node.className=cls;
+  node.append(...children);
+  return node;
+}
+function pageImage([src,width,height],eager,alt=''){
+  const img=new Image(width,height);
+  img.alt=alt;
   img.loading=eager?'eager':'lazy';
   img.decoding='async';
-  img.onerror=()=>{
-    const fallback=document.createElement('div');
-    fallback.className='placeholder';
-    fallback.textContent='Placeholder';
-    img.replaceWith(fallback);
-  };
-  img.src=page.image;
+  img.onerror=()=>img.replaceWith(element('div','placeholder','Placeholder'));
+  img.src=src;
   return img;
+}
+
+// The indices refer only to the current source spread.
+export function renderSpread(page,index,title){
+  const {key,copy,art,labels}=page;
+  const section=element('section','folio');
+  section.dataset.page=key;
+  const block=([type,value])=>element(({h:'h2',t:'h2',m:'div',n:'div'})[type]||'p','source-'+type,clean(value));
+  const prose=(list)=>element('div','prose',...list.map(block));
+  const fig=(i,caption='')=>{
+    const f=element('figure','art',pageImage(art[i],index===0,title+' · '+key+' / '+(i+1)));
+    if(caption)f.append(element('figcaption','',clean(caption)));
+    return f;
+  };
+  const row=(...items)=>element('div','sequence cols-'+items.length,...items);
+  const panel=(i,list,cap='')=>element('div','study',fig(i,cap),prose(list));
+  const pair=(a,b)=>element('div','duet',a,b);
+  const body=copy.filter(c=>c[0]!=='c');
+  const captions=copy.filter(c=>c[0]==='c').flatMap(c=>c[1].split('\n'));
+  const add=(...nodes)=>section.append(...nodes);
+  if(key==='22'){
+    add(element('div','essay',prose(copy.slice(0,4)),prose(copy.slice(4))));
+  }else if(copy[0]?.[0]==='n'){
+    const split=body.findIndex(c=>['h','p'].includes(c[0]));
+    const info=prose(split<0?body:body.slice(0,split));
+    if(key==='23')info.append(fig(1));
+    if(split>=0&&key!=='223')info.append(...body.slice(split).map(block));
+    add(element('div','opening',fig(0,captions[0]),info));
+    if(key==='223')add(prose(body.slice(split)));
+  }else if(key==='227'){
+    const lines=copy[0][1].split('\n');
+    add(block(['h',lines.slice(2).join(' ')]),
+      row(...[0,1,2].map(i=>panel(i,copy.slice(i*2+1,i*2+3)))),
+      pair(prose([['p',lines.slice(0,2).join(' ')]]),fig(3)));
+  }else if(key==='F24'){
+    add(block(copy[0]),row(panel(0,copy.slice(1,3)),fig(1),panel(2,[copy[5]])),prose(copy.slice(3,5)));
+  }else if(art.length===3){
+    const separate=key==='215'||key==='F17';
+    if(!separate&&body.length)add(prose(body));
+    add(row(...art.map((_,i)=>separate?panel(i,[body[i]],captions[i]):fig(i,captions[i]))));
+  }else if(key==='F29'){
+    const lines=body[1][1].split('\n');
+    add(row(panel(0,[body[0]],lines.at(-2)),panel(1,[['p',lines.slice(0,-2).join(' ')]],lines.at(-1))));
+  }else if(['F8','F9','F10'].includes(key)){
+    add(prose(body),fig(0));
+  }else if(key==='211'){
+    const diagram=fig(0);
+    diagram.append(element('figcaption','caption-pair',...captions.reverse().map(c=>element('span','',clean(c)))));
+    add(prose(body),diagram);
+  }else if(['24','25','210','212','213','217','226'].includes(key)){
+    const cut={'24':5,'25':2,'210':3,'212':5,'213':3,'217':2,'226':5}[key];
+    const start=['25','212'].includes(key)?1:0;
+    if(start)add(block(body[0]));
+    add(row(panel(0,body.slice(start,cut)),panel(1,body.slice(cut))));
+  }else if(key==='28'){
+    add(row(panel(0,body),fig(1,captions[0])));
+  }else if(key==='F28'){
+    add(prose(body),element('div','asymmetric',fig(0),fig(1)));
+  }else if(art.length===2){
+    if(body.length)add(prose(body));
+    add(row(fig(0,captions[0]),fig(1,captions[1])));
+  }else if(['F3','F5','F12','F22'].includes(key)){
+    add(pair(prose(body),fig(0)));
+  }else if(['224','225','27'].includes(key)){
+    add(block(body[0]));
+    const groups=[];
+    for(const entry of body.slice(1)){
+      if(!groups.length||entry[0]==='h')groups.push([]);
+      groups.at(-1).push(entry);
+    }
+    add(prose(groups.shift()),fig(0),row(...groups.map(prose)));
+  }else{
+    if(body.length)add(prose(body));
+    add(fig(0));
+  }
+  if(labels.length)add(element('div','diagram-labels',labels.map(l=>clean(l[1])).join('\n')));
+  return section;
 }
 export function showProjectDetail(record){
   const card=document.querySelector('#detail-card'),plates=document.querySelector('#project-plates');
@@ -166,22 +251,7 @@ export function showProjectDetail(record){
   document.body.classList.add('detail-open');
   heading.textContent=record.title;
   document.title=record.title+' — Yuanlong Zhu';
-  plates.replaceChildren(...record.pages.map((page,i)=>{
-    const section=document.createElement('section');
-    section.className='folio';
-    section.dataset.page=page.key;
-    const img=pageImage(page,i<2);
-    img.alt=record.title+' · '+(i+1);
-    section.append(img);
-    if(page.text){
-      const copy=document.createElement('details'),toggle=document.createElement('summary'),body=document.createElement('p');
-      toggle.textContent='Text';
-      body.textContent=page.text.replace(/\u00ad\s*/g,'').replace(/ *\n/g,'\n');
-      copy.append(toggle,body);
-      section.append(copy);
-    }
-    return section;
-  }));
+  plates.replaceChildren(...record.pages.map((page,i)=>renderSpread(page,i,record.title)));
   card.scrollTo({top:history.state?.y||0,behavior:'instant'});
   heading.focus({preventScroll:true});
   arrive(plates,24);
