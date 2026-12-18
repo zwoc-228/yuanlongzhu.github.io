@@ -1,3 +1,4 @@
+import {finish,surface} from './craft.js';
 import * as T from './assets/three.module.js';
 import {RoundedBoxGeometry} from './assets/RoundedBoxGeometry.js';
 
@@ -11,9 +12,9 @@ function rounded(w,h,d,r){
 
 // A back-facing shell traces only the silhouette. Expand in screen pixels
 // so lines stay consistent during the perspective-to-plan transition.
-function silhouette(pixel){
+function silhouette(pixel,hybrid){
  return new T.ShaderMaterial({
-  side:T.BackSide,toneMapped:false,uniforms:{pixel},
+  side:T.BackSide,toneMapped:false,transparent:hybrid,depthWrite:!hybrid,uniforms:{pixel,alpha:{value:hybrid?.43:1}},
   vertexShader:`
    uniform vec2 pixel;
    void main(){
@@ -23,8 +24,9 @@ function silhouette(pixel){
      gl_Position=clip;
    }`,
   fragmentShader:`
+   uniform float alpha;
    void main(){
-     gl_FragColor=vec4(.012,.021,.035,1.);
+     gl_FragColor=vec4(.012,.021,.035,alpha);
      #include <colorspace_fragment>
    }`
  });
@@ -100,19 +102,75 @@ function faceMaterial(color,w,h,d,r,kind,detail){
  });
 }
 
-export function createInkModels(){
+// Preserve physical lighting and add construction lines in display space.
+// The line opacity is independent of exposure and the underlying material.
+function renderedPart(group,name,geo,x,y,z,detail,fold){
+ const [color,kind]={
+   Board:[0xff5800,'board'],Cover:[0xff5800,'board'],Spine:[0xf95400,'board'],
+   Pages:[0xf5f0e6,'pages'],Chalk:[0xeee8dd,'mineral'],Steel:[0x324d70,'steel'],
+   Mist:[0x7ab8c3,'opal'],Silver:[0xb8bdc2,'silver'],Sheet:[fold?0xffffff:0xe1e6eb,'paper']
+ }[name];
+ const m=finish(color,kind,kind==='opal'?.84:1);
+ m.depthWrite=true;
+ const mesh=surface(group,name,geo,m,x,y,z);
+ mesh.userData.grounded=group.name==='mass'||name==='Board'||name==='Sheet';
+ if(kind==='opal')mesh.renderOrder=2;
+ const base=m.onBeforeCompile;
+ const half=geo.boundingBox.max.clone();
+ const radius=kind==='paper'?.055:kind==='board'?.114:.084;
+ m.customProgramCacheKey=()=>name+'-rendered-'+fold;
+ m.onBeforeCompile=shader=>{
+   base(shader);
+   shader.uniforms.lineDetail=detail;
+   shader.uniforms.extent={value:half};
+   shader.fragmentShader=`
+     uniform float lineDetail;
+     uniform vec3 extent;
+     float penStroke(float d){
+       return 1.-smoothstep(.02,.93,abs(d)/max(.00001,fwidth(d)));
+     }
+   `+shader.fragmentShader.replace('#include <colorspace_fragment>',`
+     #include <colorspace_fragment>
+     {
+       vec2 q=abs(localP.xz)-extent.xz+${radius};
+       float contour=length(max(q,0.))+min(max(q.x,q.y),0.)-${radius};
+       float rule=0.;
+       float plane=smoothstep(.42,.91,vColor.g);
+       ${['Chalk','Steel','Mist','Silver'].includes(name)?`
+         rule=.29*penStroke(contour+.040)*plane;
+         rule+=.16*penStroke(localP.y-extent.y+.097)*(1.-plane);
+       `:''}
+       ${name==='Cover'?`
+         rule=.22*penStroke(localP.x+1.035)*plane;
+         rule+=.13*penStroke(contour+.037)*plane;
+       `:''}
+       ${fold?`
+         float crease=extent.x+extent.z-localP.x-localP.z-.235;
+         rule=.34*penStroke(crease);
+         gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.79,.84,.88),.69*lineDetail*(1.-smoothstep(-.01,.01,crease)));
+       `:''}
+       gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.085,.135,.19),rule*lineDetail);
+     }
+   `);
+ };
+ return mesh;
+}
+
+export function createInkModels(hybrid=false){
  const pixel={value:new T.Vector2()},detail={value:1};
- const outline=silhouette(pixel);
+ const outline=silhouette(pixel,hybrid);
  const book=new T.Group(),blocks=new T.Group(),sheets=new T.Group();
+ blocks.name="mass";
  function part(group,name,color,w,h,d,x,y,z,r,kind=0){
    const geometry=rounded(w,h,d,r);
-   const mesh=new T.Mesh(geometry,faceMaterial(color,w,h,d,r,kind,detail));
+   const mesh=hybrid?renderedPart(group,name,geometry,x,y+h/2,z,detail,kind===7):new T.Mesh(geometry,faceMaterial(color,w,h,d,r,kind,detail));
    mesh.name=name;
    mesh.position.set(x,y+h/2,z);
    const shell=new T.Mesh(geometry,outline);
+   if(hybrid)shell.renderOrder=3;
    shell.raycast=()=>{};
    mesh.add(shell);
-   group.add(mesh);
+   if(!hybrid)group.add(mesh);
    return mesh;
  }
  part(book,'Board',0xff6410,2.42,.035,3.24,0,0,0,.114);
@@ -133,7 +191,8 @@ export function createInkModels(){
  part(sheets,'Sheet',0xffffff,2.44,.012,3.16,.09,.034,.09,.055,7).rotation.y=.042;
  const groups=[book,blocks,sheets];
  return {groups,update(amount,dpr,width=innerWidth,height=innerHeight){
-   const span=2*(1.38-.64*amount);
+   const span=2*(hybrid?1.16-.52*amount:1.38-.64*amount);
+   if(hybrid)outline.uniforms.alpha.value=.43-.13*amount;
    pixel.value.set(span/width,span/height);
    detail.value=1-T.MathUtils.smoothstep(amount,.5,.96);
  }};

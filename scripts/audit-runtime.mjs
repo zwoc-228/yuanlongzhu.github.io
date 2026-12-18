@@ -23,7 +23,7 @@ const result={
     stableArchitectureGeometry:app.split("createModels()").length===2&&!app.includes('setArchitectureGlassDetail'),
     hoverLift:app.includes('updateLift(dt)')&&!/SpotLight|beamHalo|setGlow/.test(app),
     coarseHitTesting:app.includes('intersectBox')&&!app.includes('intersectObjects(models, true)'),
-    synchronousShadowRefresh:app.includes('contactShadows?.update(dockAmount)')&&app.includes('else syncContactShadows();')&&!app.includes('transitionFrame')&&!app.includes('hoverShadowTick')
+    synchronousShadowRefresh:app.includes('contactShadows?.update(dockAmount)')&&app.includes('if(contactShadows)syncContactShadows();')&&!app.includes('transitionFrame')&&!app.includes('hoverShadowTick')
   }
 };
 console.log(JSON.stringify(result,null,2));

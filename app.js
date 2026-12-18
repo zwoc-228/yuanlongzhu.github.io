@@ -21,7 +21,8 @@ let state = 'home';
 let selected = 1;
 let filter = 'All';
 let renderer, scene, camera, runtime;
-const inkMode=new URLSearchParams(location.search).get('style')==='ink';
+const style=new URLSearchParams(location.search).get('style');
+const inkMode=style==='ink',hybrid=!inkMode&&style!=='studio';
 let ink=null,liquidHeader,hemisphereLight,fillLight;
 let models = [], home = [], homeHitBoxes = [], homeHeaderBoxes = [], contactShadows = null;
 let keyLight, keyCompanionLight;
@@ -41,7 +42,7 @@ function drawFrame() {
   // Every surface uses the same world matrices and camera for this frame.
   const moving=state==='index'||transition;
   if(ink)ink.update(dockAmount,renderer.getPixelRatio());
-  else syncContactShadows();
+  if(contactShadows)syncContactShadows();
   renderer.setRenderTarget(null);
   renderer.render(scene,moving?planCamera:camera);
   if (!moving) syncHomeLabelsToObjects();
@@ -575,7 +576,7 @@ async function init() {
     liquidHeader = createLiquidHeader({ scene, camera, runtime });
 
     // Build the three model groups once.
-    if(inkMode)ink=createInkModels();
+    if(inkMode||hybrid)ink=createInkModels(hybrid);
     models=ink?ink.groups:createModels();
     models.forEach((m, i) => {
       const f = HOME_TRANSFORMS[i]; m.scale.set(f[2], f[3], f[5]);
@@ -584,7 +585,7 @@ async function init() {
     });
     updateHomeComposition();
 
-    if(!ink)contactShadows=createContactShadows(models);
+    if(!inkMode)contactShadows=createContactShadows(models);
 
     bindSceneInput();
     layout(false);

@@ -152,3 +152,25 @@ for(const [w,h] of [[390,844],[1363,936],[2048,990]]){
  }
 }
 console.log('PASS: rounded ink surfaces, uniform contour width and raised central composition.');
+const mixed=createInkModels(true);
+const combined=mixed.groups.map(g=>new T.Group().add(g));
+const grounding=createContactShadows(combined);
+for(const t of [0,.5,1,.35,0]){
+ mixed.update(t,2,1440,900);
+ grounding.update(t);
+ for(const [i,g] of mixed.groups.entries()){
+  assert.equal(grounding.meshes[i].visible,t<1);
+  g.traverse(mesh=>{
+   if(!mesh.material?.isMeshPhysicalMaterial)return;
+   const shell=mesh.children[0];
+   assert.equal(shell.geometry,mesh.geometry);
+   assert(shell.material.transparent&&!shell.material.depthWrite);
+   assert(shell.material.uniforms.alpha.value<.5);
+   const shader={...T.ShaderLib.physical,uniforms:{}};
+   mesh.material.onBeforeCompile(shader);
+   assert(shader.fragmentShader.includes('rule*lineDetail'));
+  });
+ }
+}
+for(const index of [0,1,2,-1])assert(advance(T,combined,false,index));
+console.log('PASS: shaded contours share model geometry and contact shadows.');
