@@ -307,7 +307,7 @@ function updateScene(dt, now) {
     }
   }
 
-  const aim=pinOver&&state==='home'&&!transition&&!reduced?1:0;
+  const aim=pinOver&&!transition&&!reduced?1:0;
   if(pinLift!==aim){
     pinLift=aim+(pinLift-aim)*Math.exp(-dt*16);
     if(Math.abs(pinLift-aim)<.002)pinLift=aim;
@@ -448,15 +448,16 @@ function bindUI(){
   });
   const info=$('#info');
   bindProfile(info,document.querySelectorAll('[data-dialog]'),motion);
-  const pin=$('#desk-info');
   function liftPin(value){
     if(pinOver===value)return;
     pinOver=value;
     runtime?.request(FRAME_ACTIVE);
   }
-  pin.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')liftPin(true)});
-  pin.addEventListener('focus',()=>{if(pin.matches(':focus-visible'))liftPin(true)});
-  for(const name of ['pointerleave','pointercancel','blur'])pin.addEventListener(name,()=>liftPin(false));
+  for(const pin of document.querySelectorAll('[data-dialog]')){
+    pin.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')liftPin(true)});
+    pin.addEventListener('focus',()=>{if(pin.matches(':focus-visible'))liftPin(true)});
+    for(const name of ['pointerleave','pointercancel','blur'])pin.addEventListener(name,()=>liftPin(false));
+  }
   window.addEventListener('blur',()=>{liftPin(false);point(-1)});
   window.addEventListener('keydown',e=>{
     if(e.defaultPrevented||info.open||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;

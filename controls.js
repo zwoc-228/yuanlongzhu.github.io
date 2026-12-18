@@ -31,10 +31,12 @@ export function bindProfile(panel,buttons,motion){
     effect?.cancel();
     effect=null;
     panel.close();
+    panel.classList.remove('closing');
   };
   function dismiss(){
     if(!panel.open||effect?.playbackRate<0)return;
     if(motion.matches||!effect)return close();
+    panel.classList.add('closing');
     effect.onfinish=close;
     effect.playbackRate=-1.45;
     effect.play();

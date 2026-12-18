@@ -115,6 +115,10 @@ export function createDeskPin(scene,homeButton,slot){
     pin.rotateZ(.08*hover*(1-t));
     pin.position.y=hover*.125*(1-t);
     const flat=T.MathUtils.smoothstep(t,.88,.995);
+    // Magnify around the centre of the flat mark, not the pin tip.
+    const extra=.075*hover*flat;
+    icon.scale.setScalar(1+extra);
+    icon.position.y=-.5*extra;
     icon.material.opacity=flat;
     icon.visible=flat>0;
     solid.visible=flat<1;
