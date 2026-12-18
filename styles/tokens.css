@@ -23,12 +23,12 @@
   --soft:#f6f6f3;
   --gutter:clamp(18px,5.3vw,100px);
   --gap:clamp(18px,2.2vw,38px);
-  --measure:1360px;
-  --label:clamp(14px,1vw,16px);
-  --text:clamp(18px,1.38vw,21px);
+  --measure:min(88vw,2240px);
+  --label:clamp(15px,1vw,18px);
+  --text:clamp(18px,1.32vw,24px);
   --subheading:clamp(23px,1.85vw,32px);
   --heading:clamp(30px,2.7vw,48px);
-  --title:clamp(44px,4.35vw,74px);
+  --title:clamp(42px,4.1vw,88px);
   --ease:cubic-bezier(.22,.75,.19,1);
   --foot:max(18px,env(safe-area-inset-bottom));
   --model-top:max(15px,env(safe-area-inset-top));

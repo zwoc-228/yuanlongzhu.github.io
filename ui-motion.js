@@ -120,7 +120,7 @@ export function changePage(previous,next,back,commit){
   animate(sheet,[{opacity:1},{opacity:0}],duration,0,'cubic-bezier(.4,0,.68,1)');
   animate(retired,[{transform:'none'},{transform:shift(-6)}],duration,0,'ease-in');
   let last=animate(enter,[{opacity:0,translate:axis==='Y'?'0 '+sign*8+'px':sign*8+'px 0'},
-                         {opacity:1,translate:'0 0'}],endTitle?220:dest?325:265,endTitle?245:duration);
+                         {opacity:1,translate:'0 0'}],endTitle?220:dest?325:265,endTitle?215:duration);
   if(endTitle){
     const size=Math.max(startTitle.size,endTitle.size);
     flight=document.createElement('span');
@@ -134,7 +134,7 @@ export function changePage(previous,next,back,commit){
     const frames=[startTitle,endTitle].map(p=>({
       transform:'translate('+p.x+'px,'+p.y+'px) translate(-50%,-50%) scale('+p.size/size+')'
     }));
-    last=animate(flight,frames,470,0,'cubic-bezier(.33,.04,.16,1)');
+    last=animate(flight,frames,440,0,'cubic-bezier(.33,.04,.16,1)');
   }
   if(dest||turn){
     const width=dest?Math.max(source.plane.width,dest.plane.width):source.plane.width;
@@ -147,12 +147,12 @@ export function changePage(previous,next,back,commit){
     main.append(flight);
     if(dest){
       dest.element.style.visibility='hidden';
-      last=animate(flight,[keyframe(source,width),keyframe(dest,width)],535,0,'cubic-bezier(.32,.06,.15,1)');
+      last=animate(flight,[keyframe(source,width),keyframe(dest,width)],480,0,'cubic-bezier(.32,.06,.15,1)');
     }else{
-      // Only the photograph turns. No dividing line passes through the text.
+      // Dissolve matching covers in place, without a moving seam.
       const start=keyframe(source,width);
-      const end={...start,clipPath:back?'inset(100% 0 0 0 round 0px)':'inset(0 0 100% 0 round 0px)'};
-      last=animate(flight,[start,end],405,105,'cubic-bezier(.38,.05,.18,1)');
+      const end={...start,opacity:0};
+      last=animate(flight,[{...start,opacity:1},end],315,100,'cubic-bezier(.38,.05,.18,1)');
     }
   }
   last.onfinish=()=>{if(stopMotion===finish)finish()};

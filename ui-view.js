@@ -257,6 +257,7 @@ export function renderView(route,onOpen,{initial,keyboardNav,previous}){
     if(i===selected&&!home)button.setAttribute('aria-current','page');
     else button.removeAttribute('aria-current');
   });
+  $('#dock-work').hidden=selected===3;
   document.title=home?'Yuanlong Zhu — '+names.join(', '):(record?.title||names[selected]||'Work')+' — Yuanlong Zhu';
   // Retain the active sheet under the moving objects until they reach the desk.
   category.inert=home||!!record;
@@ -264,7 +265,7 @@ export function renderView(route,onOpen,{initial,keyboardNav,previous}){
   if(home){
     if(keyboardNav&&!initial){
       const index=previous?.selected;
-      $(index<3?'[data-category="'+index+'"]':'#menu-toggle')?.focus({preventScroll:true});
+      $(index<3?'[data-category="'+index+'"]':'#archive')?.focus({preventScroll:true});
     }
     return;
   }

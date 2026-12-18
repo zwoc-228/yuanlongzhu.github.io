@@ -9,7 +9,7 @@ import { HOME_TRANSFORMS, homePose } from './scene-layout.js';
 import {resolveRoute, indexPath, projectPath} from './content-data.js';
 import {rememberView, activateEntry, pushView, renderView, showInfo} from './ui-view.js';
 import {changePage} from './ui-motion.js';
-import { createLiquidHeader } from './liquid-header.js';
+import { createDeskPin } from './desk-pin.js';
 import { createFrameRuntime, FRAME_ACTIVE, FRAME_RENDER, FRAME_REFLECTION } from './frame-runtime.js';
 
 const $ = (s) => document.querySelector(s);
@@ -22,7 +22,7 @@ let selected = 1;
 let renderer, scene, camera, runtime;
 const style=new URLSearchParams(location.search).get('style');
 const inkMode=style==='ink',hybrid=!inkMode&&style!=='studio';
-let ink=null,liquidHeader,hemisphereLight,fillLight;
+let ink=null,deskPin,hemisphereLight,fillLight;
 let models = [], home = [], homeHitBoxes = [], homeHeaderBoxes = [], contactShadows = null;
 let keyLight, keyCompanionLight;
 let transition = null;
@@ -36,6 +36,7 @@ let hoveredModel=-1,keyboardNav=false;
 window.addEventListener('keydown',()=>{keyboardNav=true},true);
 window.addEventListener('pointerdown',()=>{keyboardNav=false},true);
 const pointerHover=matchMedia('(any-hover:hover) and (any-pointer:fine)');
+let pinOver=false,pinLift=0;
 function drawFrame() {
   if (!renderer || !scene || !camera) return;
   // Every surface uses the same world matrices and camera for this frame.
@@ -43,6 +44,7 @@ function drawFrame() {
   const activeCamera=moving?planCamera:camera;
   if(ink)ink.update(dockAmount,renderer.getPixelRatio(),innerWidth,innerHeight,activeCamera);
   if(contactShadows)syncContactShadows();
+  deskPin?.pose(dockAmount,pinLift);
   renderer.setRenderTarget(null);
   renderer.render(scene,activeCamera);
   if (!moving) syncHomeLabelsToObjects();
@@ -299,6 +301,12 @@ function updateScene(dt, now) {
     }
   }
 
+  const aim=pinOver&&!transition&&!reduced?1:0;
+  if(pinLift!==aim){
+    pinLift=aim+(pinLift-aim)*Math.exp(-dt*16);
+    if(Math.abs(pinLift-aim)<.002)pinLift=aim;
+    flags|=FRAME_RENDER|FRAME_ACTIVE;
+  }
   if(transition)return flags|updateTransition(dt);
   if(state==='index')return flags|animateSlots(dt);
   return flags|updateLift(dt);
@@ -337,10 +345,11 @@ function layout(request = true) {
   updateHomeComposition();
 
   fitStudioCamera(camera, w, h, homeHeaderBoxes);
+  deskPin.layout(camera,getProjectedScreenBox(homeHeaderBoxes[2]),w,h);
   if(transition) startTransition();
   else if(state!=='home')settleModels();
   syncHomeLabelsToObjects();
-  liquidHeader?.syncLayout?.();
+
   
   if (request) runtime?.renderWithReflection();
 }
@@ -356,6 +365,7 @@ function readHash({initial=false,back=false}={}){
   const previous=current;
   const crossing=previous&&previous.state!==route.state;
   const travel=crossing&&!graphicsLost&&models.length&&runtime;
+  if(crossing)pinOver=false;
   if(!initial&&crossing)hoverModel(-1);
   if(travel)document.body.classList.add('is-transitioning');
   current=route;
@@ -404,7 +414,7 @@ function bindUI(){
   $('#dock-back').onclick=exitCase;
   $('#dock-top').onclick=()=>scroll($('#detail-card'),0);
   $('#dock-home').onclick=()=>navigate('home');
-  $('#archive').onclick=()=>navigate('index',3);
+  $('#dock-work').onclick=$('#archive').onclick=()=>navigate('index',3);
   document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>navigate('index', +b.dataset.category));
   function point(i){
     if(dockHover===i)return;
@@ -425,6 +435,15 @@ function bindUI(){
     };
   });
   const info=$('#info');
+  for(const button of document.querySelectorAll('[data-dialog]')){
+    const set=value=>{
+      pinOver=value;
+      runtime?.request(FRAME_ACTIVE);
+    };
+    button.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')set(true)});
+    button.addEventListener('pointerleave',()=>set(false));
+    button.addEventListener('blur',()=>set(false));
+  }
   $('.close').onclick=()=>info.close();
   info.addEventListener('click',e=>{
     if(e.target!==info)return;
@@ -536,7 +555,7 @@ async function init() {
     runtime = createFrameRuntime(drawFrame);
     runtime.setPaused(true);
     runtime.add(updateScene);
-    liquidHeader = createLiquidHeader({ scene, camera, runtime });
+    deskPin=createDeskPin(scene,$('#desk-info'),$('#dock-info'));
 
     // Build the three model groups once.
     if(inkMode||hybrid)ink=createInkModels(hybrid);
@@ -556,7 +575,7 @@ async function init() {
     // Wait for the local display fonts before exposing the first frame so header/label
     // measurements cannot shift after the scene is visible.
     try { await document.fonts.ready; } catch {}
-    liquidHeader?.syncLayout();
+
     syncHomeLabelsToObjects();
 
     if(state==='home')renderer.compile(scene, camera);
@@ -581,7 +600,7 @@ async function init() {
     $('#failure').textContent='Original portfolio images · 3D unavailable on this device';
     $('#failure').hidden = true;
     if(!runtime)runtime=createFrameRuntime(()=>{});
-    if(!liquidHeader)liquidHeader=createLiquidHeader({runtime});
+
     if(!current)readHash({initial:true});
   }
 }
