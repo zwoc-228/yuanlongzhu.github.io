@@ -1,8 +1,7 @@
 /* The bio and the media sit on one spread, with a common top baseline. */
 .gallery.profile{
   grid-template-columns:minmax(0,1fr) minmax(0,1fr);
-  column-gap:clamp(36px,6vw,104px);
-  padding-block:clamp(12px,4.6svh,62px) 0
+  column-gap:clamp(36px,6vw,104px)
 }
 .bio{display:grid;gap:clamp(23px,3.3svh,38px);font-size:clamp(19px,1.44vw,22px);line-height:1.42;letter-spacing:-.004em}
 .bio h2{font-size:clamp(42px,4.2vw,72px);letter-spacing:-.046em;margin-left:-.034em;line-height:1;outline:none}
@@ -80,7 +79,7 @@
 }
 .viewer-bar button:is(:hover,:focus-visible){border-radius:50%;background:#ffffff90}
 @media(max-width:900px){
-  .gallery.profile{grid-template-columns:minmax(0,1fr);padding:10px 0 0;gap:24px}
+  .gallery.profile{grid-template-columns:minmax(0,1fr);gap:24px}
   .bio{gap:23px}
   .bio h2{font-size:clamp(38px,10vw,58px)}
   .proof{height:min(110vw,56svh)}

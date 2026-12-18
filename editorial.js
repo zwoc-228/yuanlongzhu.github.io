@@ -106,7 +106,7 @@ function currentEdition(){
   // The editor can preview a local draft only inside its same-origin frame.
   if(typeof window!=='undefined'&&window.self!==window.top&&location.search==='?draft'){
     try{
-      if(window.parent.location.origin===location.origin&&window.parent.location.pathname.endsWith('/admin/'))
+      if(window.parent.location.origin===location.origin&&/\/admin\/(?:index\.html)?$/.test(window.parent.location.pathname))
         return fromChanges(JSON.parse(sessionStorage.getItem(previewKey)));
     }catch{}
   }

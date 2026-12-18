@@ -109,7 +109,6 @@ body,.colophon,.times time,#appearance{transition:color var(--tone-speed) var(--
 :root[data-mode=dark] #loupe{background:var(--paper)}
 :root[data-mode=dark] #loupe::backdrop{background:var(--paper)}
 :root[data-mode=dark] .viewer-bar{background:linear-gradient(140deg,var(--gloss),transparent),var(--wash)}
-:root[data-mode=dark] .overview .work:is(:hover,:focus-visible){color:var(--design)}
 :root[data-mode=dark] .page-actions.has-progress::after{background:var(--wash);opacity:1}
 @media(prefers-reduced-motion:reduce){
   :root{--tone-speed:0s}
@@ -177,7 +176,7 @@ body,.colophon,.times time,#appearance{transition:color var(--tone-speed) var(--
 .page-actions.compact{
   height:27px;width:64px;bottom:calc(var(--foot) + (var(--bar-height) - 27px)/2)
 }
-.page-actions.compact #unfold{opacity:1;visibility:visible;pointer-events:auto;transition-delay:.12s}
+.index .page-actions.compact #unfold{opacity:1;visibility:visible;pointer-events:auto;transition-delay:.12s}
 .page-actions.compact button:not(#unfold),.page-actions.compact #read-range{
   opacity:0;pointer-events:none;visibility:hidden;transform:scale(.82);transition:none
 }
@@ -186,3 +185,12 @@ body,.colophon,.times time,#appearance{transition:color var(--tone-speed) var(--
 @media(max-height:500px) and (min-width:501px){.page-actions{--bar-height:42px}}
 body.home{background:#fff;transition:none}
 .home #appearance{display:none}
+
+/* Keep the narrow resting handle easy to tap. No progress rail on touch. */
+:is(#archive,.page-actions button){touch-action:manipulation}
+@media(pointer:coarse){
+  .page-actions{--slot:44px}
+  .page-actions #read-range{pointer-events:none}
+  .page-actions button{height:44px}
+  .page-actions button:hover:not(:active,:focus-visible){background:transparent}
+}

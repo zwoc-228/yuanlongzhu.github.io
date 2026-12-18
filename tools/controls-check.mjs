@@ -9,7 +9,9 @@ bindArchive(b,()=>opened++);
 const send=(type,props={})=>b.dispatchEvent(Object.assign(new Event(type),props));
 send('pointerenter',{pointerType:'mouse'});
 assert(classes.has('over'));
-send('pointerleave');
+send('pointerleave',{pointerType:'mouse'});
+assert(classes.has('over'),'Allow time to cross the edge without flicker');
+window.dispatchEvent(new Event('pointerdown'));
 assert.equal(classes.size,0);
 send('pointerdown',{pointerType:'touch'});
 send('click',{detail:1});
@@ -37,3 +39,54 @@ for(const el of [desk,dock]){
  assert.equal(visits,before+2);
 }
 console.log('PASS: both pins open Info via keyboard and pointer and preserve modified clicks.');
+
+// Advance an isolated clock instead of racing real animation timers.
+const {bindNavigation}=await import('../controls.js');
+const realTimeout=globalThis.setTimeout,realClear=globalThis.clearTimeout;
+const jobs=new Map();
+let now=0,next=0;
+globalThis.setTimeout=(f,ms)=>{jobs.set(++next,{f,at:now+ms});return next};
+globalThis.clearTimeout=id=>jobs.delete(id);
+function advance(ms){
+ now+=ms;
+ for(const [id,task] of jobs)if(task.at<=now){jobs.delete(id);task.f()}
+}
+try{
+ globalThis.window=new EventTarget();
+ const mock=()=>{
+   const n=new EventTarget(),flags=new Set();
+   n.classList={add:k=>flags.add(k),remove:(...ks)=>ks.forEach(k=>flags.delete(k)),
+    toggle:(k,yes)=>yes?flags.add(k):flags.delete(k),contains:k=>flags.has(k)};
+   n.matches=()=>false;
+   n.contains=t=>t===n;
+   n.setAttribute=(k,v)=>{n[k]=v};
+   n.send=(type,props={})=>n.dispatchEvent(Object.assign(new Event(type),props));
+   return n;
+ };
+ const nav=mock(),home=mock(),button=mock();
+ nav.querySelector=selector=>selector==='#unfold'?button:null;
+ const visit=bindNavigation(nav,home,()=>{});
+ const active=()=>!nav.classList.contains('compact');
+ visit({state:'home'});
+ assert(home.classList.contains('expanded'));assert(!active());
+ advance(3200);
+ assert(!home.classList.contains('expanded'));
+ visit({state:'index'});assert(active());
+ advance(2800);visit({state:'index'});advance(500);assert(active());
+ advance(2600);assert(!active());
+ nav.send('pointerenter',{pointerType:'mouse'});advance(6000);assert(active());
+ nav.send('pointerleave',{pointerType:'mouse'});advance(300);assert(active());
+ nav.send('pointerenter',{pointerType:'mouse'});advance(600);assert(active());
+ nav.send('pointerleave',{pointerType:'mouse'});advance(800);assert(!active());
+ nav.send('pointerenter',{pointerType:'touch'});assert(!active());
+ button.send('click',{detail:1});assert(active());
+ nav.send('pointerdown',{pointerType:'touch'});advance(4500);assert(active());
+ window.dispatchEvent(new Event('pointerup'));advance(3100);assert(!active());
+ button.send('click',{detail:1});window.dispatchEvent(new Event('touchmove'));assert(!active());
+ visit({state:'index'});window.dispatchEvent(new Event('pointerdown'));assert(!active());
+ visit({state:'home'});advance(1600);visit({state:'index'});advance(1600);assert(active());
+ advance(1500);assert(!active());assert.equal(jobs.size,0);
+ console.log('PASS: capsule entry, rapid page changes, idle, mouse return, touch, drag and scroll.');
+}finally{
+ globalThis.setTimeout=realTimeout;globalThis.clearTimeout=realClear;
+}

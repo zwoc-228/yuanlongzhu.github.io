@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https://images.unsplash.com; connect-src https://api.github.com; frame-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Editor — Yuanlong Zhu</title>
+  <link rel="stylesheet" href="../styles/tokens.css">
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <header>
+    <a href="../index.html" target="_blank" rel="noopener">Yuanlong Zhu ↗</a>
+    <span id="state" role="status">Published</span>
+    <div class="toolbar">
+      <button id="preview">Preview</button>
+      <button id="save">Save draft</button>
+      <button id="publish" class="solid">Publish</button>
+    </div>
+  </header>
+  <main>
+    <nav aria-label="Collections" id="groups"></nav>
+    <aside>
+      <div class="index-head"><h1 id="collection"></h1><button id="new">+ New</button></div>
+      <div id="entries"></div>
+      <button id="export" hidden>Export draft</button><button id="reset">Discard local changes</button>
+    </aside>
+    <section>
+      <div class="row">
+        <h2 id="name"></h2>
+        <div id="actions">
+          <button id="up" aria-label="Move earlier" title="Move earlier">↑</button>
+          <button id="down" aria-label="Move later" title="Move later">↓</button>
+          <button id="remove">Remove</button>
+        </div>
+      </div>
+      <div id="fields"></div>
+      <p id="note" role="alert"></p>
+    </section>
+  </main>
+  <dialog id="proof" aria-label="Draft preview">
+    <div class="row"><span>Draft preview</span><button id="close">Close ×</button></div>
+    <iframe title="Preview of unpublished changes"></iframe>
+  </dialog>
+  <dialog id="publish-box" aria-labelledby="publish-title">
+    <h2 id="publish-title">Publish changes</h2>
+    <p id="summary"></p>
+    <p>Publishing updates the public portfolio on GitHub Pages.</p>
+    <label>Repository token
+      <input id="token" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="github_pat_…">
+    </label>
+    <p>Use a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">fine-grained token ↗</a> for zwoc-228/Portfolio_2026 with read and write access to Contents. It goes directly to GitHub and is cleared after use.</p>
+    <p id="error" role="alert"></p>
+    <div class="toolbar"><button id="cancel">Cancel</button><button id="confirm" class="solid">Publish to main</button></div>
+  </dialog>
+  <script type="application/json" id="edition-data">{}</script>
+  <script type="module" src="./editor.js"></script>
+</body>
+</html>

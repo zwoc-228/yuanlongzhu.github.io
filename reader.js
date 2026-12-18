@@ -177,7 +177,8 @@ export function mountEditions(root){
     }
   });
   swipe(proof,move);
-  choose(0,0);
+  const photo=location.search==='?draft'?Number(window.frameElement?.dataset.photo):0;
+  choose(0,Number.isSafeInteger(photo)&&photo>=0?photo:0);
 }
 
 export function pageProgress(top,height,viewport){

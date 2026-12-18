@@ -10,7 +10,7 @@ import {INFO, resolveRoute, indexPath, projectPath} from './content-data.js';
 import {rememberView, activateEntry, pushView, renderView} from './ui-view.js';
 import {bindFooter} from './footer.js';
 import {bindProgress,setupViewer} from './reader.js';
-import {bindArchive,bindProfile,bindCapsule} from './controls.js';
+import {bindNavigation,bindProfile} from './controls.js';
 import {changePage} from './ui-motion.js';
 import { createDeskPin } from './desk-pin.js';
 import { createFrameRuntime, FRAME_ACTIVE, FRAME_RENDER, FRAME_REFLECTION } from './frame-runtime.js';
@@ -376,7 +376,7 @@ function settleModels(){
   poseDock(state==='home'?0:1,getTargets());
   settleBlocks();
 }
-let current=null,measureProgress,setAppearance;
+let current=null,measureProgress,setAppearance,showNavigation;
 function readingPlace(panel){
   const paragraphs=[...panel.querySelectorAll('.manuscript-body p')];
   const line=panel.getBoundingClientRect().top+panel.clientHeight*.36;
@@ -420,6 +420,7 @@ function readHash({initial=false,back=false,languageChange=false}={}){
   setAppearance?.(route);
   changePage(languageChange?null:previous,route,back,()=>renderView(route,openCase,{initial,keyboardNav,previous}));
   measureProgress?.(route);
+  showNavigation?.(route);
   if(travel){
     startTransition();
     updateTransition();
@@ -474,8 +475,7 @@ function bindUI(){
   $('#dock-top').onclick=()=>scroll($('#detail-card'),0);
   $('#dock-home').onclick=()=>navigate('home');
   $('#dock-work').onclick=()=>navigate('index',3);
-  bindCapsule($('.page-actions'));
-  bindArchive($('#archive'),$('#dock-work').onclick);
+  showNavigation=bindNavigation($('.page-actions'),$('#archive'),$('#dock-work').onclick);
   document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>navigate('index', +b.dataset.category));
   function point(i){
     if(dockHover===i)return;
