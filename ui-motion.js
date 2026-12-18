@@ -24,8 +24,13 @@ function cover(panel,record){
   const box=element.getBoundingClientRect();
   if(box.bottom<=0||box.top>=innerHeight||!box.width||!box.height)return null;
   const [x,y]=getComputedStyle(img).objectPosition.split(' ').map(n=>parseFloat(n)/100);
-  const zoom=img.getBoundingClientRect().width/box.width;
-  const plane=imagePlane(box,ratio,x,y,zoom);
+  // Resolve object-fit inside the actual image first, then clip to its frame.
+  // This also handles portrait windows cut from a wider original scan.
+  const bounds=img.getBoundingClientRect();
+  const plane=imagePlane(bounds,ratio,x,y);
+  const {width:w,height:h,x:left,y:top}=plane;
+  plane.clip=[(box.top-top)/h,(left+w-box.left-box.width)/w,
+              (top+h-box.top-box.height)/h,(box.left-left)/w];
   return {img,element,plane,radius:parseFloat(getComputedStyle(element).borderRadius)||0};
 }
 function keyframe({plane,radius},base){
@@ -79,7 +84,7 @@ export function changePage(previous,next,back,commit){
   const dest=source?.img.naturalWidth&&shared&&cover(target,shared);
   const endTitle=startTitle&&heading(target,shared);
   const incoming=previous.record&&next.record&&cover(target,next.record);
-  const turn=source?.img.naturalWidth&&incoming&&
+  const turn=source?.img.naturalWidth&&incoming&&incoming.img.naturalWidth&&
     Math.abs(source.plane.y-incoming.plane.y)<2&&Math.abs(source.plane.width-incoming.plane.width)<2&&
     Math.abs(source.plane.height-incoming.plane.height)<incoming.plane.height*.025;
   const animations=[];
@@ -107,15 +112,15 @@ export function changePage(previous,next,back,commit){
   // The cover carries the eye through the change. Move only the printed matter
   // inside each scrollport, leaving the navigation and scrollbar stationary.
   const enter=target.querySelector(next.record?'.plates':'.gallery');
-  const axis=previous.record||next.record?'Y':'X';
+  const axis=previous.selected===next.selected||shared&&[previous.selected,next.selected].includes(3)?'Y':'X';
   const sign=axis==='Y'?direction:Math.sign(next.selected-previous.selected)||direction;
   const shift=value=>'translate'+axis+'('+(value*sign)+'px)';
   // Use the same boundary for both text layers. Only the image spans this point.
-  const duration=dest?155:128;
+  const duration=dest?155:120;
   animate(sheet,[{opacity:1},{opacity:0}],duration,0,'cubic-bezier(.4,0,.68,1)');
-  animate(retired,[{transform:'none'},{transform:shift(-9)}],duration,0,'ease-in');
-  let last=animate(enter,[{opacity:0,translate:axis==='Y'?'0 '+sign*12+'px':sign*12+'px 0'},
-                         {opacity:1,translate:'0 0'}],endTitle?220:dest?325:305,endTitle?245:duration);
+  animate(retired,[{transform:'none'},{transform:shift(-6)}],duration,0,'ease-in');
+  let last=animate(enter,[{opacity:0,translate:axis==='Y'?'0 '+sign*8+'px':sign*8+'px 0'},
+                         {opacity:1,translate:'0 0'}],endTitle?220:dest?325:265,endTitle?245:duration);
   if(endTitle){
     const size=Math.max(startTitle.size,endTitle.size);
     flight=document.createElement('span');

@@ -7,35 +7,28 @@ function project(id,title,prefix,start,end){
  });
  return {id,title,pages,cover:pages[0].art[0]?.[0]};
 }
-const writing=[project('preface','Portfolio preface','2',2,2)];
 const built=[
  project('information-relays','Information Relays','F',2,10),
  project('resource-paradox','Breaking the Resource Paradox','F',11,20),
  project('reimagine-everydayness','Reimagine Everydayness','F',21,29),
  project('static-travel','Static Travel','2',3,8),
  project('reproduce-tradition','Reproduce Tradition','2',9,15),
- project('the-fusion','The Fusion','2',16,22)
-];
-const research=[project('spectacle','Famous for 15 minutes','2',23,27)];
-const PROJECT_RECORDS=[writing,built,research];
+ project('the-fusion','The Fusion','2',16,22),
+ project('spectacle','Famous for 15 minutes','2',23,27)];
 export const names=['Writing','Design','Research'];
-export const ORDER=[1,0,2].flatMap(selected=>PROJECT_RECORDS[selected].map((r,index)=>({...r,selected,index})));
-ORDER.splice(3,0,...ORDER.splice(6,1));
+export const ORDER=built.map((record,index)=>({...record,selected:1,index}));
 export const PORTFOLIO_ASSETS=ORDER.flatMap(r=>r.pages.flatMap(p=>p.art.map(a=>a[0])));
 
 // Keep the original portfolio page sequence independent of the manuscripts.
-const manuscripts=essays.map((essay,index)=>({...essay,lang:'zh-Hans',selected:0,index:index+1}));
-const sections=[
-  [...manuscripts,...ORDER.filter(item=>item.selected===0)],
-  ORDER.filter(item=>item.selected===1),
-  ORDER.filter(item=>item.selected===2)
-];
+const manuscripts=essays.map((essay,index)=>({...essay,lang:'zh-Hans',selected:0,index}));
+const sections=[manuscripts,ORDER,[]];
 const archive=[...sections[1],...sections[0],...sections[2]];
 export function recordsFor(selected){
   return sections[selected]??archive;
 }
 export function nextRecord(record){
-  return archive[(archive.indexOf(record)+1)%archive.length];
+  const group=sections[record.selected];
+  return group[(record.index+1)%group.length];
 }
 
 const oldProjects = new Map([

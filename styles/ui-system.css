@@ -140,6 +140,13 @@
 .row-heading{position:relative;display:flex;gap:16px;align-items:baseline;justify-content:space-between}
 .row-date{font-size:var(--label);font-variant-numeric:lining-nums;color:var(--secondary)}
 .reading-row .frame{grid-area:1/1;aspect-ratio:1.4;border-radius:8px}
+/* The Fusion scan includes an empty right-hand column. Use the printed
+   width for both views, without touching the underlying plate. */
+.work[data-id=the-fusion] .frame img,[data-page="216"] .opening>.art>img{
+  aspect-ratio:1344/1895;object-fit:cover
+}
+[data-page="216"] .opening>.art>img,.work[data-id=the-fusion] .frame img{object-position:0% 50%}
+.work[data-id=the-fusion] .frame img{height:auto;top:50%;translate:0 -50%}
 .work[data-id=spectacle] img{object-position:50% 31%}
 
 .register .reading-row+.reading-row:has(.frame){margin-top:32px}
@@ -181,8 +188,6 @@
 .project-facts .source-m{white-space:pre-line;font-size:clamp(15px,1.12vw,17px);line-height:1.48;color:var(--ink)}
 .project-facts .source-m+.source-m{margin-top:5px}
 .project-facts>div+div .source-m+.source-m{margin-top:1em}
-[data-page="216"] .opening>.art{grid-column:1/7}
-[data-page="216"] .opening .project-info{grid-column:8/-1}
 .prose{max-width:64ch}
 .prose>*+*{margin-block-start:.94em}
 .prose>h2+*{margin-block-start:1.2em}
@@ -308,7 +313,7 @@ html[data-renderer=fallback] :is([data-category="1"],[data-dock="1"])::before{
 html[data-renderer=fallback] :is([data-category="2"],[data-dock="2"])::before{background:#f0f1f4;transform:rotate(-4deg);box-shadow:-3px -2px 0 #d5d8dc,1px 3px 9px #2434461c}
 
 @media(min-width:1021px) and (min-height:610px){
-  .folio:not([data-page="216"]) .opening>.art{
+  .folio .opening>.art{
     width:100%;max-width:max(72%,calc((100svh - var(--nav-space) - var(--foot) - 100px)*.706))
   }
 }
@@ -356,7 +361,6 @@ html[data-renderer=fallback] :is([data-category="2"],[data-dock="2"])::before{ba
   .opening,.duet,.essay,.folio>.prose,.sequence,.asymmetric{display:flex;flex-direction:column;gap:var(--space);align-items:stretch}
   .folio>.prose{gap:1em}
   .opening>.art{width:min(100%,48vh);width:min(100%,48svh);margin-inline:auto}
-  [data-page="216"] .opening>.art{width:100%}
   .project-id{padding-bottom:10px;margin-bottom:18px}
   .project-facts{margin-top:25px;padding-top:12px}
   .project-facts .source-m{font-size:14px}
@@ -398,7 +402,6 @@ html[data-renderer=fallback] :is([data-category="2"],[data-dock="2"])::before{ba
 }
 .group-title a,.paper-title{text-decoration:none}
 .bibliography+.group-title,.paper+.group-title{margin-top:clamp(36px,4vw,68px)}
-.research>.reading-row{margin-top:20px}
 .paper{
   display:grid;grid-template-columns:minmax(104px,1fr) minmax(0,7fr) minmax(150px,1.55fr);
   align-items:baseline;gap:var(--gap);padding:clamp(23px,2vw,34px) 0;

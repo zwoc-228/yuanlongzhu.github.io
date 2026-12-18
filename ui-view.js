@@ -1,24 +1,10 @@
 import {publications,talk} from './publications.js';
-import {ORDER,names,indexPath,projectPath,recordsFor,nextRecord} from './content-data.js';
+import {names,indexPath,projectPath,recordsFor,nextRecord} from './content-data.js';
 
 const $=selector=>document.querySelector(selector);
 
 function year(page){
   return page.copy.find(c=>c[0]==='m')?.[1].match(/\b\d{4}\b/g)?.join('–');
-}
-
-function readingRow(link,record,eager){
-  const title=element('span','row-title',record.title);
-  if(!record.cover){
-    if(record.lang)link.lang=record.lang;
-    link.append(title);
-    return;
-  }
-  const page=record.pages[0];
-  const label=element('div','row-heading',title);
-  const date=year(page);
-  if(date)label.append(element('small','row-date',date));
-  link.append(label,element('div','frame',pageImage(page.art[0],eager)));
 }
 
 function external(href,cls,label){
@@ -64,7 +50,7 @@ export function renderIndex(selected,onOpen){
     }
     if(group===2){
       section.append(bibliography(all));
-      if(!all)section.append(element('h2','group-title','Project'));
+      continue;
     }
     for(const [i,record] of recordsFor(group).entries()){
       const row=group!==1;
@@ -73,7 +59,8 @@ export function renderIndex(selected,onOpen){
       link.dataset.id=record.id;
       link.setAttribute('aria-label',record.title);
       if(row){
-        readingRow(link,record,i<2);
+        link.lang=record.lang;
+        link.append(element('span','row-title',record.title));
       }else{
         const first=record.pages[0];
         const frame=element('div','frame',pageImage(first.art[0],i<2));
@@ -161,16 +148,7 @@ export function renderSpread(page,index,title){
   const body=copy.filter(c=>c[0]!=='c');
   const captions=copy.filter(c=>c[0]==='c').flatMap(c=>c[1].split('\n'));
   const add=(...nodes)=>section.append(...nodes);
-  if(key==='22'){
-    const contents=element('div','contents',block(copy[4]));
-    for(let i=5;i<copy.length;i+=2){
-      const item=ORDER.find(r=>r.title.toLowerCase()===clean(copy[i][1]).toLowerCase());
-      const entry=element(item?'a':'div','entry',block(copy[i]),block(copy[i+1]));
-      if(item)entry.href=projectPath(item);
-      contents.append(entry);
-    }
-    add(element('div','essay',prose(copy.slice(0,4)),contents));
-  }else if(copy[0]?.[0]==='n'){
+  if(copy[0]?.[0]==='n'){
     const split=body.findIndex(c=>c[0]==='p'||c[0]==='h');
     const meta=body.slice(0,split<0?body.length:split).filter(c=>c[0]==='m');
     const info=element('header','project-info',
@@ -248,20 +226,11 @@ function renderDetail(record,onOpen){
     plates.replaceChildren(renderManuscript(record));
   }else{
     const spreads=record.pages.map((page,i)=>renderSpread(page,i,record.title));
-    if(!record.cover)spreads.unshift(element('h1','source-t',record.title));
     plates.replaceChildren(...spreads);
   }
   const title=plates.querySelector('h1');
   title.id='detail-title';
   title.tabIndex=-1;
-  plates.querySelectorAll('.entry[href]').forEach(link=>{
-    const item=ORDER.find(r=>projectPath(r)===link.hash);
-    link.onclick=e=>{
-      if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return;
-      e.preventDefault();
-      onOpen(item);
-    };
-  });
   const next=$('#dock-next');
   const following=nextRecord(record);
   const action=record.paragraphs?'Next text':'Next project';

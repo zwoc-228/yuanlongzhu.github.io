@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {ORDER,PORTFOLIO_ASSETS,names,indexPath,projectPath,resolveRoute,recordsFor,nextRecord} from '../content-data.js';
-assert.deepEqual(ORDER.map(r=>r.id),['information-relays','resource-paradox','reimagine-everydayness','preface','static-travel','reproduce-tradition','the-fusion','spectacle']);
-assert.deepEqual(ORDER.map(r=>r.pages.length),[9,10,9,1,6,7,7,5]);
-const keys=[...Array.from({length:28},(_,i)=>'F'+(i+2)),...Array.from({length:26},(_,i)=>'2'+(i+2))];
+assert.deepEqual(ORDER.map(r=>r.id),['information-relays','resource-paradox','reimagine-everydayness','static-travel','reproduce-tradition','the-fusion','spectacle']);
+assert.deepEqual(ORDER.map(r=>r.pages.length),[9,10,9,6,7,7,5]);
+const keys=[...Array.from({length:28},(_,i)=>'F'+(i+2)),...Array.from({length:25},(_,i)=>'2'+(i+3))];
 assert.deepEqual(ORDER.flatMap(r=>r.pages.map(p=>p.key)),keys);
 import {text} from '../page-text.js';
 globalThis.matchMedia=()=>({matches:true});
@@ -45,7 +45,7 @@ for(const r of ORDER){
   });
  }
 }
-console.log('PASS: 54 source pages, all text blocks and 81 ordered figure groups.');
+console.log('PASS: 53 Design pages, all text blocks and 81 ordered figure groups.');
 
 {
  const archive=recordsFor(3);
@@ -53,19 +53,23 @@ console.log('PASS: 54 source pages, all text blocks and 81 ordered figure groups
  const listing=new Node();
  document.querySelector=()=>listing;
  const texts=recordsFor(0);
- assert.deepEqual(texts.map(r=>r.title),['冷空气','终端','严禁戏水钓鱼','乌央乌央','山','Portfolio preface']);
+ assert.deepEqual(texts.map(r=>r.title),['冷空气','终端','严禁戏水钓鱼','乌央乌央','山']);
  const counts=[[8,1277],[9,1196],[14,1188],[9,1231],[5,1181]];
- for(const [i,record] of texts.slice(0,-1).entries()){
+ for(const [i,record] of texts.entries()){
    const content=renderManuscript(record);
    assert.equal(content.lang,'zh-Hans');
    assert.deepEqual(content.children.map(n=>n.children[0]),[record.title,...record.paragraphs]);
    assert.deepEqual([record.paragraphs.length,record.paragraphs.join('').length],counts[i]);
-   assert.equal(nextRecord(record),texts[i+1]);
+   assert.equal(nextRecord(record),texts[(i+1)%texts.length]);
  }
  assert.equal(texts[2].paragraphs[8],'一串标语。');
- for(const [index,r] of archive.entries()){
+ assert.equal(recordsFor(2).length,0);
+ assert.equal(resolveRoute('#research/spectacle').path,'#design/spectacle');
+ assert.equal(resolveRoute('#writing/preface').path,'#writing/index');
+ for(const r of archive){
    assert.equal(resolveRoute(projectPath(r)).record,r);
-   assert.equal(nextRecord(r),archive[(index+1)%archive.length]);
+   const group=recordsFor(r.selected);
+   assert.equal(nextRecord(r),group[(group.indexOf(r)+1)%group.length]);
  }
  for(const group of [0,1,2,3]){
    let opened;
@@ -89,7 +93,7 @@ console.log('PASS: 54 source pages, all text blocks and 81 ordered figure groups
        assert.equal(link.children.length,1);
        assert.deepEqual(link.children[0].children,[opened.title]);
      }
-     if(opened.selected===2)assert.deepEqual(link.children[0].children.map(n=>n.children[0]),[opened.title,'2022']);
+     if(opened.selected===1)assert.deepEqual(link.children.map(n=>n.className),['frame','caption']);
    });
  }
  console.log('PASS: 5 Chinese manuscripts, 45 paragraphs, ordered reading links, archive and category layouts.');
