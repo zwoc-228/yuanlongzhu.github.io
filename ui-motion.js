@@ -9,7 +9,7 @@ export function imagePlane(box,ratio,x=.5,y=.5,zoom=1){
   const height=width/ratio;
   const left=(width-box.width)*x,top=(height-box.height)*y;
   return {
-    x:box.left-left,y:box.top-top,width,
+    x:box.left-left,y:box.top-top,width,height,
     clip:[top/height,(width-left-box.width)/width,(height-top-box.height)/height,left/width]
   };
 }
@@ -69,7 +69,8 @@ export function changePage(previous,next,back,commit){
   const dest=source?.img.naturalWidth&&shared&&cover(target,shared);
   const incoming=previous.record&&next.record&&cover(target,next.record);
   const turn=source?.img.naturalWidth&&incoming&&
-    Math.abs(source.plane.y-incoming.plane.y)<2&&Math.abs(source.plane.width-incoming.plane.width)<2;
+    Math.abs(source.plane.y-incoming.plane.y)<2&&Math.abs(source.plane.width-incoming.plane.width)<2&&
+    Math.abs(source.plane.height-incoming.plane.height)<incoming.plane.height*.025;
   const animations=[];
   const animate=(node,frames,duration,delay=0,easing=ease)=>{
     const a=node.animate(frames,{duration,delay,easing,fill:'both'});
@@ -97,11 +98,12 @@ export function changePage(previous,next,back,commit){
   const axis=previous.record||next.record?'Y':'X';
   const sign=axis==='Y'?direction:Math.sign(next.selected-previous.selected)||direction;
   const shift=value=>'translate'+axis+'('+(value*sign)+'px)';
+  // Use the same boundary for both text layers. Only the image spans this point.
   const duration=dest?155:128;
   animate(sheet,[{opacity:1},{opacity:0}],duration,0,'cubic-bezier(.4,0,.68,1)');
   animate(retired,[{transform:'none'},{transform:shift(-9)}],duration,0,'ease-in');
   let last=animate(enter,[{opacity:0,translate:axis==='Y'?'0 '+sign*19+'px':sign*19+'px 0'},
-                         {opacity:1,translate:'0 0'}],dest?325:305,duration-15);
+                         {opacity:1,translate:'0 0'}],dest?325:305,duration);
   if(dest||turn){
     const width=dest?Math.max(source.plane.width,dest.plane.width):source.plane.width;
     flight=source.img.cloneNode();

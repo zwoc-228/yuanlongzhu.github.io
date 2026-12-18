@@ -101,3 +101,62 @@ for(const [width,height] of [[654,480],[325,267],[400,566],[315,250]]){
   }
 }
 console.log('PASS: continuous gallery crops on mobile and desktop, including pointer zoom.');
+
+// Exercise the browser transition controller with measured gallery and article
+// boxes. The incoming copy must never be visible over the outgoing copy.
+{
+ const media={matches:false};
+ globalThis.matchMedia=()=>media;
+ globalThis.innerHeight=900;
+ globalThis.window=new EventTarget();
+ globalThis.getComputedStyle=()=>({objectPosition:'50% 50%',borderRadius:'0px'});
+ const animations=[];
+ class View extends Node {
+   constructor(name){super();this.className=name;this.childNodes=this.children;this.scrollTop=0}
+   animate(frames,options){
+     const animation={frames,options,canceled:false,cancel(){this.canceled=true}};
+     animations.push(animation);
+     return animation;
+   }
+   remove(){this.removed=true}
+   setAttribute(){}
+   querySelector(sel){
+     if(sel==='#detail-title')return null;
+     if(sel.endsWith('img'))return activeImage;
+     return this.className==='gallery'?gallery:plates;
+   }
+ }
+ globalThis.Element=View;
+ const main=new View('main'),gallery=new View('gallery'),plates=new View('plates');
+ const makeImage=()=>Object.assign(new View('img'),{
+   naturalWidth:1340,getAttribute:name=>name==='width'?1340:1895,
+   closest:()=>null,cloneNode:()=>new View('img'),
+   getBoundingClientRect:()=>({left:70,top:115,bottom:785,width:474,height:670})
+ });
+ let activeImage=makeImage();
+ document.querySelector=sel=>sel==='main'?main:sel==='#category'?gallery:plates;
+ document.createElement=()=>new View('');
+ document.body.classList.contains=()=>false;
+ const {changePage}=await import('../ui-motion.js?motion-test');
+ const list=resolveRoute('#design/index'),a=resolveRoute(projectPath(ORDER[0])),b=resolveRoute(projectPath(ORDER[1]));
+ let commits=0;
+ for(const [from,to] of [[list,a],[a,b],[b,list],[list,resolveRoute('#writing/index')]]){
+   animations.length=0;
+   changePage(from,to,to===list,()=>{activeImage=makeImage();commits++});
+   const [out,enter]=animations.filter(a=>a.frames[0].opacity!==undefined);
+   assert(enter.options.delay>=out.options.duration,'Text overlap');
+   assert.equal(enter.frames[0].opacity,0);
+   assert.equal(out.frames.at(-1).opacity,0);
+   if(to===a)animations.at(-1).onfinish();
+   else window.dispatchEvent(new Event('wheel'));
+   assert(animations.every(a=>a.canceled));
+   assert(main.children.every(c=>c.removed));
+   assert.notEqual(activeImage.style.visibility,'hidden');
+ }
+ media.matches=true;
+ animations.length=0;
+ changePage(list,a,false,()=>commits++);
+ assert.equal(animations.length,0);
+ assert.equal(commits,5);
+}
+console.log('PASS: no overlapping titles, interrupted page turns or motion in reduced mode.');
