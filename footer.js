@@ -1,0 +1,44 @@
+export function clock(now,timeZone){
+  const options={hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone};
+  const text=new Intl.DateTimeFormat('en-GB',options).format(now);
+  const [h,m]=text.split(':').map(Number);
+  return {text,hour:(h%12)*30+m/2,minute:m*6};
+}
+
+export function bindFooter(){
+  const root=document.documentElement,button=document.getElementById('appearance');
+  const meta=document.querySelector('meta[name="theme-color"]');
+  function renderMode(dark){
+    root.dataset.mode=dark?'dark':'light';
+    meta.content=dark?'#191b1c':'#ffffff';
+    button.setAttribute('aria-pressed',String(dark));
+    button.title=dark?'Switch to light mode':'Switch to dark mode';
+  }
+  renderMode(root.dataset.mode==='dark');
+  button.onclick=()=>{
+    renderMode(root.dataset.mode!=='dark');
+    try{localStorage.setItem('portfolio.mode',root.dataset.mode)}catch{}
+  };
+  window.addEventListener('storage',e=>{
+    if(e.key==='portfolio.mode')renderMode(e.newValue==='dark');
+  });
+  let timer;
+  function tick(){
+    clearTimeout(timer);
+    if(document.hidden)return;
+    const now=new Date();
+    for(const [id,zone] of [['pacific','America/Los_Angeles'],['visitor',undefined]]){
+      const node=document.getElementById(id);
+      const {text,hour,minute}=clock(now,zone);
+      node.textContent=node.dateTime=text;
+      node.parentElement.style.setProperty('--hour',hour+'deg');
+      node.parentElement.style.setProperty('--minute',minute+'deg');
+    }
+    document.getElementById('edition-year').textContent=now.getFullYear();
+    timer=setTimeout(tick,60000-now.getTime()%60000+25);
+  }
+  document.addEventListener('visibilitychange',tick);
+  window.addEventListener('pageshow',tick);
+  window.addEventListener('pagehide',()=>clearTimeout(timer));
+  tick();
+}

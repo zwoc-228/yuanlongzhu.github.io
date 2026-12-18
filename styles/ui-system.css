@@ -25,19 +25,10 @@
 .model-dock :is(button,a):focus-visible span{outline:2px solid #375c71;outline-offset:4px}
 .index main::before,.home.is-transitioning main::before{
   content:"";pointer-events:none;position:fixed;inset:0 0 auto;height:var(--nav-space);z-index:6;
-  background:linear-gradient(#fff calc(100% - 22px),#fff0)
+  background:linear-gradient(var(--paper) calc(100% - 22px),transparent)
 }
 
 #dock-info{text-decoration:none}
-#dock-info span{
-  font:400 clamp(23px,1.5vw,28px)/1 Caveat,cursive;
-  top:calc(100% - 4px);transform:rotate(-5deg);color:var(--secondary)
-}
-#dock-info:is(:hover,:focus-visible,[aria-current]) span{color:var(--mark)}
-@media(max-width:480px),(max-height:500px){
-  #dock-info span{font-size:21px;top:calc(100% - 3px)}
-}
-
 /* The acrylic edge is shared by the handle and toolbar. */
 .site-header,.page-actions{bottom:var(--foot);border-radius:99px}
 #archive::before,.page-actions::before{
@@ -74,13 +65,13 @@
 .is-transitioning #desk-info{pointer-events:none}
 .page-actions{
   --slot:clamp(43px,3.2vw,50px);--count:2;
-  padding:3px 9px 7px;width:calc(var(--slot)*var(--count) + 72px);
+  padding:2px 7px;width:calc(var(--slot)*var(--count) + 14px);
   color:var(--accent);isolation:isolate;
   transition:width .38s var(--ease),color .22s
 }
 .page-actions::before{
   width:100%;z-index:-1;
-  background:linear-gradient(150deg,#ffffffb8,transparent 55%,#ffffff65),color-mix(in srgb,var(--wash) 84%,transparent);
+  background:linear-gradient(150deg,var(--gloss),transparent 65%),color-mix(in srgb,var(--wash) 35%,var(--paper) 53%);
   box-shadow:inset 0 1px 1px #fffffff0,inset 0 -1px 2px #16222d16,0 0 0 1px #1a23300e,
     0 5px 16px #15203810,0 2px 4px #15203808;
   transition:background-color .36s var(--ease)
@@ -90,21 +81,19 @@
 .page-actions.with-profile{--count:3}
 .page-actions.with-profile #dock-back{display:grid}
 .page-actions button{width:var(--slot);flex:none;color:inherit}
-#read-percent{
-  font-size:15px;width:54px;text-align:center;padding:3px 6px 0 0;
-  font-variant-numeric:tabular-nums lining-nums;line-height:1;flex:none
+/* The tint belongs to the capsule itself. Short pages only have the shell. */
+.page-actions::after{
+  content:"";inset:0;position:absolute;z-index:-1;pointer-events:none;
+  border-radius:inherit;background:color-mix(in srgb,var(--wash) 82%,var(--accent) 18%);
+  clip-path:inset(0 calc(100% - var(--progress,0%)) 0 0);
+  transition:background-color .24s var(--ease);
 }
+.page-actions:not(.has-progress)::after{display:none}
 #read-range{
-  --fill:0%;appearance:none;-webkit-appearance:none;cursor:ew-resize;
-  margin:0;padding:0;position:absolute;left:23px;width:calc(100% - 46px);height:15px;bottom:-1px;
-  background:linear-gradient(to right,currentColor var(--fill),color-mix(in srgb,currentColor 16%,transparent) 0) center/100% 2px no-repeat;
-  color:inherit;touch-action:none;border:0
+  position:absolute;inset:auto 7px 0;width:calc(100% - 14px);height:9px;
+  cursor:ew-resize;margin:0;opacity:0;touch-action:none
 }
-#read-range::-webkit-slider-thumb{appearance:none;width:4px;height:4px;background:transparent;border:none}
-#read-range::-moz-range-thumb{width:4px;height:4px;background:transparent;border:none}
-#read-range::-moz-range-track{background:none;border:0}
-#read-range:disabled{opacity:.62;cursor:default}
-#read-range:focus-visible{outline:1px solid currentColor}
+.page-actions:has(#read-range:focus-visible){outline:1.5px solid currentColor;outline-offset:3px}
 @media(max-width:370px){.page-actions{--slot:40px}}
 .page-actions button svg{pointer-events:none}
 .page-actions button.reading{display:none}
@@ -127,12 +116,12 @@
   padding:var(--nav-space) var(--gutter) var(--end-space)
 }
 /* Give the reading controls a clear margin even on the last line of copy. */
-#detail-card,.reading-surface{
-  bottom:calc(var(--foot) + 62px);padding-bottom:28px;scroll-padding-bottom:28px
+.page-surface,.reading-surface{
+  bottom:calc(var(--foot) + 58px);padding-bottom:30px;scroll-padding-bottom:30px
 }
-.detail-open main::after{
-  content:"";position:fixed;left:0;right:0;bottom:calc(var(--foot) + 61px);
-  height:17px;background:linear-gradient(transparent,#fff);z-index:5;pointer-events:none
+body.index:not(.on-paper) main::after{
+  content:"";position:fixed;left:0;right:0;bottom:calc(var(--foot) + 57px);
+  height:17px;background:linear-gradient(transparent,var(--paper));z-index:5;pointer-events:none
 }
 /* A single fixed sheet stays registered under the type during page turns.
    Fade the ink at the dock and footer so the dots have no white seams. */
@@ -216,15 +205,15 @@ body.on-paper main::before,body.on-paper main::after{content:none}
 .writings .reading-row{
   min-height:var(--line);border-radius:0;
   display:grid;align-items:center;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--gap);
-  transition:color .21s ease
+  transition:color .22s var(--ease)
 }
 .writings .row-title{grid-column:2/7}
-.english-title{grid-column:7/-1;font:italic 400 clamp(24px,2.05vw,34px)/1.2 var(--type);color:#60584d;transition:color .21s}
+.english-title{grid-column:7/-1;font:italic 400 clamp(24px,2.05vw,34px)/1.2 var(--type);color:var(--muted-ink,#60584d);transition:color .21s}
 .writings .reading-row::before,.manuscript h1::before{
   content:attr(data-folio);font:400 var(--label)/1.2 var(--type);
-  font-variant-numeric:tabular-nums lining-nums;color:#887b66;letter-spacing:.025em
+  font-variant-numeric:tabular-nums lining-nums;color:var(--folio-ink,#887b66);letter-spacing:.025em
 }
-.writings .reading-row::before{min-width:2ch;transition:color .21s ease;transform:translateY(.15em)}
+.writings .reading-row::before{min-width:2ch;transition:color .22s var(--ease);transform:translateY(.15em)}
 .writings .reading-row:focus-visible{color:var(--writing)}
 @media(hover:hover){
   .writings .reading-row:hover{color:var(--writing)}
@@ -273,7 +262,7 @@ body.on-paper main::before,body.on-paper main::after{content:none}
   display:grid;grid-template-columns:var(--tracks);gap:var(--gap);align-items:start
 }
 .opening>.art{grid-column:1/6;width:100%;max-width:max(295px,43svh)}
-.opening .project-info{grid-column:6/-1;align-self:center;padding-left:clamp(12px,2.6vw,42px)}
+.opening .project-info{grid-column:6/-1;align-self:center;padding-left:0}
 .project-id{display:flex;justify-content:space-between;gap:1rem;margin-bottom:clamp(20px,2vw,36px)}
 .source-n{color:var(--ink)}
 .source-s{font-size:var(--subheading);line-height:1.24;letter-spacing:-.008em;color:var(--secondary);margin-top:14px}
@@ -460,8 +449,8 @@ html[data-renderer=fallback] [data-category="2"]::before{translate:9% 8%;box-sha
   .model-dock span{font-size:14px}
   .opening>.art{width:min(100%,360px)}
   .page-actions button{height:38px}
-  #detail-card,.reading-surface{bottom:calc(var(--foot) + 50px)}
-  .detail-open main::after{bottom:calc(var(--foot) + 49px)}
+  .page-surface,.reading-surface{bottom:calc(var(--foot) + 50px)}
+  body.index:not(.on-paper) main::after{bottom:calc(var(--foot) + 49px)}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
@@ -527,7 +516,7 @@ html[data-renderer=fallback] [data-category="2"]::before{translate:9% 8%;box-sha
 body{font-optical-sizing:none;font-variation-settings:"opsz" 28;font-synthesis:none}
 cite,em{font-style:normal}
 .model-dock span{font-size:clamp(15px,1vw,18px)}
-.overview .work,.paper{transition:color .25s var(--ease)}
+.overview .work,.paper{transition:color .22s var(--ease)}
 html[data-renderer=fallback] #desk-info{
   --pin-size:clamp(15px,2.7vw,50px);left:83.6%!important;top:57%!important;
   width:calc(5 * var(--pin-size))!important;height:calc(3.65 * var(--pin-size))!important

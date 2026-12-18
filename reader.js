@@ -183,38 +183,37 @@ export function pageProgress(top,height,viewport){
 }
 
 export function bindProgress(){
-  const meter=$('#read-range'),label=$('#read-percent');
-  const panels=[$('#category'),$('#detail-card')];
-  let active;
+  const meter=$('#read-range'),shell=$('.page-actions'),panel=$('#detail-card');
+  let reading=false;
   function update(){
-    if(!active||active.hidden)return;
-    const progress=pageProgress(active.scrollTop,active.scrollHeight,active.clientHeight);
-    const percent=(progress<1?Math.floor(progress*100):100)+'%';
-    const value=Math.round(progress*1000);
+    const enabled=reading&&!panel.hidden&&panel.scrollHeight>panel.clientHeight+1;
+    meter.hidden=!enabled;
+    shell.classList.toggle('has-progress',enabled);
+    if(!enabled){
+      shell.style.removeProperty('--progress');
+      return;
+    }
+    const position=pageProgress(panel.scrollTop,panel.scrollHeight,panel.clientHeight);
+    const value=Math.round(position*1000)/10;
     if(Number(meter.value)!==value)meter.value=value;
-    if(label.textContent!==percent)label.textContent=percent;
-    meter.style.setProperty('--fill',value/10+'%');
-    meter.setAttribute('aria-valuetext',percent);
-    meter.disabled=active.scrollHeight-active.clientHeight<=1;
+    shell.style.setProperty('--progress',value+'%');
   }
   meter.addEventListener('input',()=>{
-    if(active)active.scrollTop=(active.scrollHeight-active.clientHeight)*Number(meter.value)/1000;
+    panel.scrollTop=(panel.scrollHeight-panel.clientHeight)*Number(meter.value)/100;
   });
   meter.addEventListener('keydown',e=>{
     const dir={ArrowLeft:-1,ArrowRight:1,ArrowUp:1,ArrowDown:-1}[e.key];
-    if(!dir||!active)return;
+    if(!dir)return;
     e.preventDefault();
-    active.scrollTop+=dir*Math.max(1,(active.scrollHeight-active.clientHeight)/100);
+    panel.scrollTop+=dir*Math.max(1,(panel.scrollHeight-panel.clientHeight)/100);
   });
   const observer=new ResizeObserver(update);
-  for(const panel of panels){
-    panel.addEventListener('scroll',()=>{if(panel===active)update()},{passive:true});
-    observer.observe(panel);
-    observer.observe(panel.lastElementChild);
-  }
+  panel.addEventListener('scroll',update,{passive:true});
+  observer.observe(panel);
+  observer.observe($('#project-plates'));
   document.fonts.ready.then(update);
   return route=>{
-    active=route.state==='home'?null:panels[route.record?1:0];
+    reading=Boolean(route.record);
     update();
   };
 }

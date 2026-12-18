@@ -8,6 +8,7 @@ import { createModels } from './models.js';
 import { HOME_TRANSFORMS, homePose, posePaper, deskSlots, restCorners, placeOnDesk } from './scene-layout.js';
 import {INFO, resolveRoute, indexPath, projectPath} from './content-data.js';
 import {rememberView, activateEntry, pushView, renderView} from './ui-view.js';
+import {bindFooter} from './footer.js';
 import {bindProgress,setupViewer} from './reader.js';
 import {bindArchive,bindProfile} from './controls.js';
 import {changePage} from './ui-motion.js';
@@ -439,6 +440,7 @@ function openCase(record){
 }
 function bindUI(){
   history.scrollRestoration='manual';
+  bindFooter();
   setupViewer();
   measureProgress=bindProgress();
   $('#project-plates').addEventListener('click',e=>{
