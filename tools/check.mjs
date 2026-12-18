@@ -190,6 +190,11 @@ for(const t of [0,.5,1,.35,0]){
  }
 }
 for(const index of [0,1,2,-1])assert(advance(T,combined,false,index));
+const acrylic=mixed.groups[1].getObjectByName('Steel');
+assert(advance(T,combined,false,1));
+assert.deepEqual(acrylic.userData.glint.toArray(),[.8,-.6]);
+assert(advance(T,combined,false,-1));
+assert.deepEqual(acrylic.userData.glint.toArray(),[0,0]);
 console.log('PASS: shaded contours share model geometry and contact shadows.');
 const original=createModels();
 for(const i of [0,2]){

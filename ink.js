@@ -122,7 +122,7 @@ function hiddenEdges(mesh,detail){
    points.push(start.clone().lerp(end,inset),end.clone().lerp(start,inset));
  }
  const geometry=new T.BufferGeometry().setFromPoints(points);
- const mat=new T.LineDashedMaterial({color:0x888b90,transparent:true,depthWrite:false,
+ const mat=new T.LineDashedMaterial({color:mesh.name==='Steel'?0xb3b7bb:0x777a7f,transparent:true,depthWrite:false,
    depthFunc:T.GreaterDepth,toneMapped:false,dashSize:.046,gapSize:.032});
  const line=new T.LineSegments(geometry,mat);
  line.computeLineDistances();
@@ -157,10 +157,10 @@ const aggregateGLSL=`
 
 function finishLight(name){
  if(name==='Steel')return `
-   vec2 delta=(localP.xz-vec2(-.14,.07)-glint*vec2(.46,.58));
+   vec2 delta=(localP.xz-vec2(-.055,-.045)-glint*vec2(.42,.54));
    delta.x+=.33*delta.y;
    float spot=exp(-dot(delta*vec2(4.,6.),delta*vec2(4.,6.)));
-   outgoingLight+=vec3(.84,.92,1.)*(.16*spot*planeTop+.046*edge);
+   outgoingLight+=vec3(.84,.92,1.)*(.22*spot*planeTop+.046*edge);
  `;
  if(name==='Mist')return `
    float distToCore=length(cross(localP,normalize(localP-localEye)));
@@ -211,9 +211,9 @@ function shade(mesh,detail,radius,upper=false){
      ${finishLight(name)}
      ${stone?`
        vec2 uvStone=localP.xz+localP.y*vec2(.81,1.);
-       float grainFade=1.-smoothstep(.014,.035,length(fwidth(uvStone)));
+       float grainFade=1.-smoothstep(.031,.070,length(fwidth(uvStone)));
        float fleck=${name==='Chalk'?
-         'chips(uvStone*11.,.78)*.85+chips(uvStone*29.,.73)*.63+grain*.07':
+         'chips(uvStone*10.,.83)*1.1+chips(uvStone*24.,.77)*.79+grain*.07':
          'chips(uvStone*24.,.34)*.68+grain*.25+.20*mottling(uvStone*42.)'};
        outgoingLight*=1.+grainFade*fleck+${name==='Chalk'?'.05':'.21'}*mottling(uvStone*6.);
      `:''}
