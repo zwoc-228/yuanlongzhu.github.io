@@ -38,7 +38,7 @@
 #archive{min-width:90px}
 #desk-info{position:fixed;translate:-50% -50%;pointer-events:auto;border-radius:50%;cursor:pointer}
 .is-transitioning #desk-info{pointer-events:none}
-.page-actions:has(#dock-work[hidden]){grid-template-columns:0px var(--action) 0px 0px 0px}
+.page-actions:has(#dock-work[hidden]){transition:none;grid-template-columns:0px var(--action) 0px 0px 0px}
 .page-actions{
   --action:72px;--arrow:48px;
   display:grid;grid-template-columns:0px var(--action) 0px var(--action) 0px;
