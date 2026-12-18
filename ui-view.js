@@ -1,4 +1,5 @@
-import {ORDER,names,projectPath,recordsFor,nextRecord} from './content-data.js';
+import {publications,talk} from './publications.js';
+import {ORDER,names,indexPath,projectPath,recordsFor,nextRecord} from './content-data.js';
 
 const $=selector=>document.querySelector(selector);
 
@@ -20,35 +21,75 @@ function readingRow(link,record,eager){
   link.append(label,element('div','frame',pageImage(page.art[0],eager)));
 }
 
-export function renderIndex(selected,onOpen){
-  const gallery=element('div',selected===0?'gallery register writings':selected===2?'gallery register research':'gallery');
-  gallery.dataset.section=(names[selected]||'Work').toLowerCase();
-  const readings=selected===3?element('div','gallery register'):gallery;
-  for(const record of recordsFor(selected)){
-    const row=record.selected!==1;
-    const link=element('a',row?'work reading-row':'work');
-    link.href=projectPath(record);
-    link.dataset.id=record.id;
-    link.setAttribute('aria-label',record.title);
-    const eager=gallery.childElementCount<2;
-    if(row){
-      readingRow(link,record,eager);
+function external(href,cls,label){
+  const a=element('a',cls,label);
+  a.href=href;
+  a.target='_blank';
+  a.rel='noopener noreferrer';
+  return a;
+}
+function bibliography(compact){
+  const list=element('section','bibliography');
+  for(const item of [...publications,talk]){
+    if(!compact && (item===publications[0]||item===talk))
+      list.append(element('h2','group-title',item===talk?'Conference presentation':'Publications'));
+    const name=item.url?external(item.url,'paper-title',item.title):element('span','paper-title',item.title);
+    const text=element('div','citation',name);
+    const date=element('span','pub-date',item.date);
+    const row=element('article','paper',date,text);
+    if(compact){
+      if(item===talk)date.append(' · SAH, accepted');
     }else{
-      const first=record.pages[0];
-      const frame=element('div','frame',pageImage(first.art[0],eager));
-      const caption=element('div','caption',element('span','',record.title));
-      const date=year(first);
-      if(date)caption.append(element('small','',date));
-      link.append(frame,caption);
+      text.append(element('p','authors',item.by),element('p','venue',element('cite','',item.venue),', '+item.details));
+      const links=element('div','access',item.url?external(item.url,'',item.access):item.access);
+      if(item.doi)links.append(external('https://doi.org/'+item.doi,'','DOI'));
+      row.append(links);
     }
-    link.onclick=e=>{
-      if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return;
-      e.preventDefault();
-      onOpen(record);
-    };
-    (row?readings:gallery).append(link);
+    list.append(row);
   }
-  if(readings!==gallery)gallery.append(readings);
+  return list;
+}
+
+export function renderIndex(selected,onOpen){
+  const all=selected===3;
+  const gallery=element('div',all?'gallery overview':['gallery register writings','gallery','gallery register research'][selected]);
+  gallery.dataset.section=(names[selected]||'Work').toLowerCase();
+  for(const group of all?[0,1,2]:[selected]){
+    const section=all?element('section','collection'):gallery;
+    if(all){
+      const label=element('a','',names[group]);
+      label.href=indexPath(group);
+      section.append(element('h2','group-title',label));
+      gallery.append(section);
+    }
+    if(group===2){
+      section.append(bibliography(all));
+      if(!all)section.append(element('h2','group-title','Project'));
+    }
+    for(const [i,record] of recordsFor(group).entries()){
+      const row=group!==1;
+      const link=element('a',row?'work reading-row':'work');
+      link.href=projectPath(record);
+      link.dataset.id=record.id;
+      link.setAttribute('aria-label',record.title);
+      if(row){
+        readingRow(link,record,i<2);
+      }else{
+        const first=record.pages[0];
+        const frame=element('div','frame',pageImage(first.art[0],i<2));
+        const caption=element('div','caption',element('span','',record.title));
+        const date=year(first);
+        if(date)caption.append(element('small','',date));
+        link.append(frame,caption);
+      }
+      link.onclick=e=>{
+        if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return;
+        e.preventDefault();
+        onOpen(record);
+      };
+      section.append(link);
+    }
+  }
   $('#index-content').replaceChildren(gallery);
 }
 

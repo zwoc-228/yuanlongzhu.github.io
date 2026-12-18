@@ -71,11 +71,19 @@ console.log('PASS: 54 source pages, all text blocks and 81 ordered figure groups
    let opened;
    renderIndex(group,record=>{opened=record});
    const root=listing.children[0];
-   const links=root.children.flatMap(node=>node.href?[node]:node.children);
-   assert.deepEqual(links.map(link=>link.href),recordsFor(group).map(projectPath));
+   const nodes=group===3?root.children.flatMap(node=>node.children):root.children;
+   const links=nodes.filter(node=>node.dataset.id);
+   const expected=group===3?[0,1,2].flatMap(i=>recordsFor(i)):recordsFor(group);
+   if(group===2||group===3){
+     const bib=nodes.find(n=>n.className==='bibliography');
+     const papers=bib.children.filter(n=>n.className==='paper');
+     assert.equal(papers.length,6);
+     assert.equal(new Set(papers.slice(0,5).map(n=>n.children[1].children[0].href)).size,5);
+   }
+   assert.deepEqual(links.map(link=>link.href),expected.map(projectPath));
    links.forEach((link,i)=>{
      link.onclick({preventDefault(){}});
-     assert.equal(opened,recordsFor(group)[i]);
+     assert.equal(opened,expected[i]);
      assert.equal(link.className.includes('reading-row'),opened.selected!==1);
      if(opened.selected===0){
        assert.equal(link.children.length,1);
