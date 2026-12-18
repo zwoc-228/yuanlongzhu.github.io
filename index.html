@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en" data-boot="loading" data-scene-ready="false">
 <head>
-  <meta name="portfolio-build" content="round81">
+  <meta name="portfolio-build" content="round90">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
@@ -34,6 +34,8 @@
     <button class="reading" id="dock-top" aria-label="Back to top" title="Back to top"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
     <button id="dock-work" aria-label="Work" title="Work"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     <button class="reading" id="dock-next" aria-label="Next project" title="Next project"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+    <span id="read-percent" aria-hidden="true">0%</span>
+    <input id="read-range" aria-label="Reading progress" type="range" min="0" max="1000" value="0">
   </nav>
 
   <main>
@@ -61,8 +63,20 @@
     </article>
   </main>
 
+  <dialog id="loupe" aria-label="Full screen viewer">
+    <div class="viewport" tabindex="0" aria-label="Artwork"></div>
+    <nav class="viewer-bar" aria-label="Viewer controls">
+      <button data-dir="-1" aria-label="Previous image"></button>
+      <span class="position" aria-live="polite"></span>
+      <button data-dir="1" aria-label="Next image"></button>
+      <button class="magnify" aria-label="Zoom in" aria-pressed="false"></button>
+      <button class="dismiss" aria-label="Close viewer" autofocus></button>
+    </nav>
+  </dialog>
+
   <template id="profile-page">
     <article class="gallery profile">
+     <div class="bio">
       <header>
         <h2 tabindex="-1">Yuanlong Zhu</h2>
         <p>PhD Student, Built Environment, University of Washington</p>
@@ -75,11 +89,28 @@
         <p>M.S. Advanced Architectural Design, Columbia University (2024)</p>
         <p>B.Arch., Huazhong University of Science and Technology, China (2023)</p>
       </div>
-      <nav aria-label="Profile links" class="profile-links">
-        <a href="documents/Yuanlong-Zhu-CV.pdf" target="_blank" rel="noopener noreferrer">CV<svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M3 3h10v10"/></svg></a>
-        <a href="documents/Yuanlong-Zhu-Resume.pdf" target="_blank" rel="noopener noreferrer">Résumé<svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M3 3h10v10"/></svg></a>
-        <a href="https://linkedin.com/in/yuanlongzhu" target="_blank" rel="noopener noreferrer">LinkedIn<svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M3 3h10v10"/></svg></a>
-      </nav>
+      <a class="linkedin" href="https://linkedin.com/in/yuanlongzhu" target="_blank" rel="noopener noreferrer">LinkedIn<svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M3 3h10v10"/></svg></a>
+     </div>
+     <section class="editions" aria-label="Photography and documents">
+       <div class="edition-tabs">
+         <button aria-pressed="true">Photography</button>
+         <button aria-pressed="false">CV</button>
+         <button aria-pressed="false">Résumé</button>
+       </div>
+       <button class="proof" aria-label="Enlarge"></button>
+       <div class="edition-bar">
+         <div class="stepper">
+           <button data-dir="-1" aria-label="Previous page"></button>
+           <span class="position" aria-live="polite"></span>
+           <button data-dir="1" aria-label="Next page"></button>
+         </div>
+         <div class="sources">
+           <a href="https://unsplash.com/@zwoc228" target="_blank" rel="noopener noreferrer">Unsplash <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M3 3h10v10"/></svg></a>
+           <a hidden href="documents/Yuanlong-Zhu-CV.pdf" target="_blank" rel="noopener noreferrer">CV · PDF <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M3 3h10v10"/></svg></a>
+           <a hidden href="documents/Yuanlong-Zhu-Resume.pdf" target="_blank" rel="noopener noreferrer">Résumé · PDF <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M3 3h10v10"/></svg></a>
+         </div>
+       </div>
+     </section>
     </article>
   </template>
 

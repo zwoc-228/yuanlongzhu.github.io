@@ -5,18 +5,39 @@ globalThis.document={createElement:()=>({getContext:()=>({
 import assert from 'node:assert/strict';
 import * as T from '../assets/three.module.js';
 import {createModels} from '../models.js';
-import {HOME_TRANSFORMS,homePose,posePaper} from '../scene-layout.js';
+import {HOME_TRANSFORMS,homePose,posePaper,deskSlots,restCorners,placeOnDesk} from '../scene-layout.js';
 import {fitStudioCamera} from '../camera-rig.js';
 for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[500,1233],[760,1024],[820,1180],[568,320],[844,390],[768,768],[1024,768],[1363,936],[1440,900],[2048,985],[2560,1232],[3440,1040]]){
- const boxes=createModels().map((m,i)=>{const f=HOME_TRANSFORMS[i],pose=homePose(i,w,h),root=new T.Group();if(i===2)posePaper(m);m.scale.set(f[2],f[3],f[5]);root.add(m);root.position.set(pose.x,0,pose.z);root.rotation.y=pose.r;root.scale.setScalar(pose.s);return new T.Box3().setFromObject(root);});
+ const roots=createModels().map((m,i)=>{const f=HOME_TRANSFORMS[i],pose=homePose(i,w,h),root=new T.Group();if(i===2)posePaper(m);m.scale.set(f[2],f[3],f[5]);root.add(m);root.position.set(pose.x,0,pose.z);root.rotation.y=pose.r;root.scale.setScalar(pose.s);root.userData.corners=restCorners(root);return root;});
+ const rough=roots.map(r=>new T.Box3().setFromObject(r));
  const portrait=w<h;
- if(portrait)for(const b of boxes)assert(b.min.z>-3.8,'Model intersects cyclorama bend');
- const c=new T.PerspectiveCamera();fitStudioCamera(c,w,h,boxes);
- const screen=boxes.map(b=>{const points=[];for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){const v=new T.Vector3(x,y,z).project(c);points.push({x:(v.x+1)*w/2,y:(1-v.y)*h/2});}return {left:Math.min(...points.map(p=>p.x)),right:Math.max(...points.map(p=>p.x)),top:Math.min(...points.map(p=>p.y)),bottom:Math.max(...points.map(p=>p.y))};});
- for(const b of screen){assert(b.left>0&&b.right<w);assert(b.top>h*.1&&b.bottom<h*.9);}
+ if(portrait)for(const b of rough)assert(b.min.z>-3.8,'Model intersects cyclorama bend');
+ const c=new T.PerspectiveCamera();fitStudioCamera(c,w,h,rough);
+ const slots=deskSlots(w,h);
+ const screen=roots.map((root,i)=>{
+   const slot=slots[i],pose=homePose(i,w,h);
+   const fit=placeOnDesk(c,w,h,slot,root.userData.corners,pose.r,slot.size*(portrait?[.94,.97,.98]:[1,.93,.95])[i],pose.s);
+   root.position.set(fit.x,0,fit.z);
+   root.scale.setScalar(fit.s);
+   root.updateMatrixWorld(true);
+   return projected([root]);
+ });
+ function projected(items){
+   const b=new T.Box2(),v=new T.Vector3(),pt=new T.Vector2();
+   for(const item of items)item.traverse(o=>{
+     if(!o.isMesh||!o.geometry)return;
+     const p=o.geometry.attributes.position;
+     for(let n=0;n<p.count;n++){
+       v.fromBufferAttribute(p,n).applyMatrix4(o.matrixWorld).project(c);
+       b.expandByPoint(pt.set((1+v.x)*w/2,(1-v.y)*h/2));
+     }
+   });
+   return {left:b.min.x,right:b.max.x,top:b.min.y,bottom:b.max.y};
+ }
+ for(const b of screen){assert(b.left>0&&b.right<w);assert(b.top>h*.055&&b.bottom<h*.9);}
  const anchor={style:{}},scene=new T.Scene(),book=screen[0];
  const centre=b=>[(b.left+b.right)*.5,(b.top+b.bottom)*.5];
- const layout={centerX:centre(book)[0],minY:book.top,height:book.bottom-book.top};
+ const layout=slots[3];
  const slot={getBoundingClientRect:()=>({left:w/2+68,top:16,width:80,height:44})};
  const pin=createDeskPin(scene,anchor,slot);
  pin.layout(c,layout,w,h);
@@ -44,11 +65,16 @@ for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[500,1233],[760,1024
    const next=i===3?(portrait?y-ry:x-rx):(portrait?screen[i].top:screen[i].left);
    assert(next-(portrait?screen[i-1].bottom:screen[i-1].right)>6,'Overlapping targets at '+w+'×'+h);
  }
- const arc=portrait?1:-1;
- assert(arc*(across[1]-across[0])>pitch*.14 && arc*(across[2]-across[3])>pitch*.14,'Flat arc');
+ for(const [i,pt] of centres.entries()){
+   const dx=pt[0]-slots[i].x,dy=pt[1]-slots[i].y;
+   assert(Math.max(Math.abs(dx),Math.abs(dy))<Math.max(2,slots[i].size*.012),'Projected centre off '+[w,h,i,dx,dy]);
+ }
+ if(!portrait)assert(across[0]-across[1]>pitch*.2);
  const scatter=assembly.getObjectByName('Loose pins');
  const fallen=scatter.children.filter(o=>o.isGroup);
  assert.equal(fallen.length,4);
+ const actual=centre(projected(fallen));
+ assert(Math.abs(actual[0]-x)<1.2&&Math.abs(actual[1]-y)<1.2,'Pin cluster centre '+[w,h,x,y,...actual]);
  assert.equal(scatter.children.filter(o=>o.isMesh).length,4);
  assert.equal(assembly.children.filter(o=>o.isLine).length,0,'Ground ring');
  const atRest=fallen.map(o=>o.matrixWorld.clone());

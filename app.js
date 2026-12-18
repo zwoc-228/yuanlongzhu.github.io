@@ -5,9 +5,10 @@ import { createInkModels } from './ink.js';
 import { createStudioEnvironment } from './studio-environment.js';
 import { createContactShadows } from './contact-shadows.js';
 import { createModels } from './models.js';
-import { HOME_TRANSFORMS, homePose, posePaper } from './scene-layout.js';
+import { HOME_TRANSFORMS, homePose, posePaper, deskSlots, restCorners, placeOnDesk } from './scene-layout.js';
 import {INFO, resolveRoute, indexPath, projectPath} from './content-data.js';
 import {rememberView, activateEntry, pushView, renderView} from './ui-view.js';
+import {bindProgress,setupViewer} from './reader.js';
 import {bindArchive,bindProfile} from './controls.js';
 import {changePage} from './ui-motion.js';
 import { createDeskPin } from './desk-pin.js';
@@ -76,7 +77,8 @@ function syncHomeLabelsToObjects() {
   const labels = document.querySelectorAll('.object-label');
   homeHeaderBoxes.forEach((box,i) => {
     const label = labels[i];
-    const r = getProjectedScreenBox(box);
+    const bounds=home[i].box;
+    const r = bounds ? {centerX:(bounds.min.x+bounds.max.x)/2,minY:bounds.min.y,width:bounds.max.x-bounds.min.x,height:bounds.max.y-bounds.min.y} : getProjectedScreenBox(box);
     if (!label || !r) return;
     Object.assign(label.style,{left:r.centerX+'px',top:r.minY+'px',width:r.width+'px',height:r.height+'px'});
   });
@@ -329,8 +331,8 @@ function restingBlocks(group){
  }
  return box;
 }
-function updateHomeComposition(){
- home=models.map((root,i)=>homePose(i,innerWidth,innerHeight));
+function updateHomeComposition(poses){
+ home=poses||models.map((root,i)=>homePose(i,innerWidth,innerHeight));
  homeHeaderBoxes=models.map((root,i)=>{
   const saved={p:root.position.clone(),s:root.scale.clone(),q:root.quaternion.clone()};
   if(i===2)posePaper(root.children[0]);
@@ -351,7 +353,13 @@ function layout(request = true) {
   updateHomeComposition();
 
   fitStudioCamera(camera, w, h, homeHeaderBoxes);
-  deskPin.layout(camera,getProjectedScreenBox(homeHeaderBoxes[0]),w,h);
+  const slots=deskSlots(w,h);
+  updateHomeComposition(models.map((root,i)=>{
+    const slot=slots[i],pose=home[i];
+    return placeOnDesk(camera,w,h,slot,root.userData.corners,pose.r,
+      slot.size*(w<h?[.94,.97,.98]:[1,.93,.95])[i],pose.s);
+  }));
+  deskPin.layout(camera,slots[3],w,h);
   if(transition){
     // Keep the same clock while reprojecting during a resize.
     transition.targets=getTargets();
@@ -367,8 +375,32 @@ function settleModels(){
   poseDock(state==='home'?0:1,getTargets());
   settleBlocks();
 }
-let current=null;
-function readHash({initial=false,back=false}={}){
+let current=null,measureProgress;
+function readingPlace(panel){
+  const paragraphs=[...panel.querySelectorAll('.manuscript-body p')];
+  const line=panel.getBoundingClientRect().top+panel.clientHeight*.36;
+  const index=paragraphs.findIndex(p=>p.getBoundingClientRect().bottom>line);
+  if(!panel.scrollTop||index<0)return null;
+  const box=paragraphs[index].getBoundingClientRect();
+  return {index,line,fraction:Math.max(0,(line-box.top)/box.height)};
+}
+function setLanguage(english){
+  if(!current?.record?.translation||english===current.english)return;
+  const panel=$('#detail-card'),place=readingPlace(panel);
+  const last=panel.scrollHeight-panel.scrollTop-panel.clientHeight<2;
+  history.replaceState(history.state,'',projectPath(current.record,english));
+  readHash({languageChange:true});
+  if(last)panel.scrollTop=panel.scrollHeight;
+  else if(place){
+    const {index,line,fraction}=place;
+    const box=panel.querySelectorAll('.manuscript-body p')[index].getBoundingClientRect();
+    panel.scrollTop+=box.top+fraction*box.height-line;
+  }else panel.scrollTop=0;
+  if(keyboardNav)panel.querySelector('.languages [aria-current]').focus({preventScroll:true});
+  measureProgress?.(current);
+}
+function readHash({initial=false,back=false,languageChange=false}={}){
+  if($('#loupe').open)$('#loupe').close();
   const route=resolveRoute(location.hash);
   if(route.path!==location.hash)history.replaceState(history.state,'',route.path);
   const previous=current;
@@ -384,7 +416,8 @@ function readHash({initial=false,back=false}={}){
   $('.model-dock').inert=$('.page-actions').inert=state==='home';
   $('.site-header').inert=state!=='home';
 
-  changePage(previous,route,back,()=>renderView(route,openCase,{initial,keyboardNav,previous}));
+  changePage(languageChange?null:previous,route,back,()=>renderView(route,openCase,{initial,keyboardNav,previous}));
+  measureProgress?.(route);
   if(travel){
     startTransition();
     updateTransition();
@@ -401,11 +434,19 @@ function navigate(s,i=selected){
 function openCase(record){
   rememberView();
   const returnMode=current.record?'detail':selected===3?'work':'index';
-  pushView({caseId:record.id,returnMode},projectPath(record));
+  pushView({caseId:record.id,returnMode},projectPath(record,current?.english));
   readHash();
 }
 function bindUI(){
   history.scrollRestoration='manual';
+  setupViewer();
+  measureProgress=bindProgress();
+  $('#project-plates').addEventListener('click',e=>{
+    const link=e.target.closest('.languages a');
+    if(!link||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return;
+    e.preventDefault();
+    setLanguage(link.hreflang==='en');
+  });
   activateEntry();
   let pending=false;
   function goBack(){
@@ -467,6 +508,7 @@ function bindUI(){
   }
   window.addEventListener('blur',()=>{liftPin(false);point(-1)});
   window.addEventListener('keydown',e=>{
+    if($('#loupe').open||e.target.matches('input[type=range]')&&e.key!=='Escape')return;
     if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
     if(state==='index'&&['PageDown','PageUp','Home','End','ArrowUp','ArrowDown'].includes(e.key)){
       const panel=$(current.record?'#detail-card':'#category');
@@ -575,6 +617,8 @@ async function init() {
     models.forEach((m, i) => {
       const f = HOME_TRANSFORMS[i]; m.scale.set(f[2], f[3], f[5]);
       const root = new T.Group(); root.add(m); root.position.set(f[0], 0, f[1]); root.rotation.y = f[4];
+      if(i===2)posePaper(m);
+      root.userData.corners=restCorners(root);
       models[i] = root; home.push({ x: f[0], z: f[1], r: f[4] }); scene.add(root);
     });
     updateHomeComposition();

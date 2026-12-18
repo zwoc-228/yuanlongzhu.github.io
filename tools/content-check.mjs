@@ -58,7 +58,17 @@ console.log('PASS: 53 Design pages, all text blocks and 81 ordered figure groups
  for(const [i,record] of texts.entries()){
    const content=renderManuscript(record);
    assert.equal(content.lang,'zh-Hans');
-   const [heading,body]=content.children;
+   const [header,body]=content.children;
+   const [heading,language]=header.children;
+   assert.equal(language.children.length,2);
+   const translated=renderManuscript(record,true);
+   assert.equal(translated.lang,'en');
+   assert.equal(translated.children[1].children.length,record.paragraphs.length);
+   assert(record.translation.paragraphs.every(p=>p.length>8&&!/[一-龥]/.test(p)));
+   assert.equal(resolveRoute(projectPath(record,true)).english,true);
+   assert.equal(resolveRoute(projectPath(record)).english,false);
+   assert.equal(resolveRoute(projectPath(nextRecord(record),true)).english,true);
+   assert.equal(resolveRoute(projectPath(record,true)).record,record);
    assert.equal(heading.dataset.folio,String(i+1).padStart(2,'0'));
    assert.deepEqual(heading.children,[record.title]);
    assert.deepEqual(body.children.map(n=>n.children[0]),record.paragraphs);
@@ -84,29 +94,42 @@ console.log('PASS: 53 Design pages, all text blocks and 81 ordered figure groups
    if(group===2||group===3){
      const bib=nodes.find(n=>n.className==='bibliography');
      const papers=bib.children.filter(n=>n.className==='paper');
-     assert.equal(papers.length,6);
-     assert.equal(new Set(papers.slice(0,5).map(n=>n.children[1].children[0].href)).size,5);
+     assert.equal(papers.length,4);
+     assert.deepEqual(papers.map(n=>n.children[0].children[0]),['2026','2025','2024','2022']);
+     assert.equal(bib.children.length,group===2?5:4);
+     assert.equal(new Set(papers.map(n=>n.children[1].children[0].href)).size,4);
    }
-   assert.deepEqual(links.map(link=>link.href),expected.map(projectPath));
+   assert.deepEqual(links.map(link=>link.href),expected.map(r=>projectPath(r)));
    links.forEach((link,i)=>{
      link.onclick({preventDefault(){}});
      assert.equal(opened,expected[i]);
      assert.equal(link.className.includes('reading-row'),opened.selected!==1);
      if(opened.selected===0){
-       assert.equal(link.children.length,1);
+       assert.equal(link.children.length,group===3?1:2);
        assert.deepEqual(link.children[0].children,[opened.title]);
      }
      if(opened.selected===1)assert.deepEqual(link.children.map(n=>n.className),['frame','caption']);
    });
  }
- console.log('PASS: 5 Chinese manuscripts, 45 paragraphs, ordered reading links, archive and category layouts.');
+ console.log('PASS: 5 bilingual manuscripts, 45 paragraph pairs, 4 publications, archive and category layouts.');
 }
 
 {
  const html=fs.readFileSync('index.html','utf8');
  const style=fs.readFileSync('styles/tokens.css','utf8');
  assert.doesNotMatch(html,/UW profile|student-profiles/);
- assert.doesNotMatch(html,/<dialog|aria-haspopup="dialog"/);
+ assert.doesNotMatch(html,/<dialog[^>]*(profile|info)|aria-haspopup="dialog"/);
+ assert.match(html,/<dialog id="loupe"/);
+ const {photos,cv,resume}=await import('../photography.js');
+ assert.equal(photos.length,19);
+ assert.equal(new Set(photos.map(r=>r.src)).size,19);
+ for(const item of photos)assert(/^https:\/\/images\.unsplash\.com\/photo-/.test(item.src)&&item.link.startsWith('https://unsplash.com/photos/'));
+ assert.deepEqual([cv.length,resume.length],[4,2]);
+ for(const item of [...cv,...resume])assert.equal(fs.readFileSync(item.src).toString('ascii',1,4),'PNG');
+ const {pageProgress}=await import('../reader.js');
+ for(const [pos,h,expected] of [[0,400,1],[0,1200,0],[-10,1200,0],[400,1200,.5],[900,1200,1]]){
+   assert.equal(pageProgress(pos,h,400),expected);
+ }
  assert.match(html,/<template id="profile-page">[\s\S]*<p>PhD Student,[^<]+Washington<\/p>/);
  assert.match(html,/class="degrees">\s*<p>M\.S\.[^<]+<\/p>\s*<p>B\.Arch\./);
  assert.equal((html.match(/data-profile href="#info"/g)||[]).length,2);

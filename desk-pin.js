@@ -1,4 +1,5 @@
 import * as T from './assets/three.module.js';
+import {placeOnDesk} from './scene-layout.js';
 import {attachDrawing} from './contours.js';
 
 const profile=[[0,.34],[.224,.34],[.235,.352],[.234,.377],[.22,.397],[.152,.444],
@@ -109,20 +110,29 @@ export function createDeskPin(scene,homeButton,slot){
   const direction=new T.Vector3();
   const tilt=.36,docked=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-tilt);
   let size,small,homeCamera;
-  function layout(camera,book,w,h){
+  // Sample each lathed part at its actual angle. The solid pins, including
+  // their needles, determine the centre independently of the random scatter.
+  scatter.updateMatrixWorld(true);
+  const outline=[];
+  for(const group of scatter.children.filter(o=>o.isGroup)){
+    for(const mesh of group.children){
+      const pos=mesh.geometry.attributes.position;
+      for(let n=0;n<pos.count;n+=6)outline.push(new T.Vector3().fromBufferAttribute(pos,n).applyMatrix4(mesh.matrixWorld));
+    }
+  }
+  function layout(camera,target,w,h){
     homeCamera=camera;
     viewport.value.set(w,h);
     const mobile=w<h;
-    // Reflect the book's projected position to complete the arc. In portrait
-    // the desk runs down the screen and the two outer objects align vertically.
-    const reach=w/2-book.centerX;
-    const x=mobile?book.centerX:w/2+reach*1.055;
-    const y=mobile?Math.min(.78*h,h-95):book.minY+book.height*.5+reach*.051;
-    const pixels=mobile?Math.min(h*.039,w*.079,44):Math.min(reach*.086,80);
-    const ray=new T.Raycaster();
-    ray.setFromCamera(new T.Vector2(x*2/w-1,1-y*2/h),camera);
-    ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),start);
+    const {x,y}=target;
+    const pixels=mobile?Math.min(h*.038,w*.076,44):Math.min(target.size*.187,78);
     const unit=2*Math.tan(T.MathUtils.degToRad(camera.fov/2))/h;
+    const pose=placeOnDesk(camera,w,h,target,outline,0,null,pixels*unit*camera.position.length());
+    start.set(pose.x,0,pose.z);
+    const depth0=-start.clone().applyMatrix4(camera.matrixWorldInverse).z;
+    size=pixels*unit*depth0;
+    const aligned=placeOnDesk(camera,w,h,target,outline,0,null,size);
+    start.set(aligned.x,0,aligned.z);
     // Compensate for the perspective at the right edge. The projected
     // incline is 13 degrees even when the phone camera looks down steeply.
     const eye=start.clone().applyMatrix4(camera.matrixWorldInverse),depth=-eye.z;
@@ -130,7 +140,7 @@ export function createDeskPin(scene,homeButton,slot){
     const rake=mobile?.54:.045,d=s-c*rake;
     direction.set(Math.tan(.23)*(c+s*rake+eye.y*d/depth)-eye.x*d/depth,1,-rake).normalize();
     lean.setFromUnitVectors(vertical,direction);
-    size=pixels*unit*depth;
+
     const box=slot.getBoundingClientRect();
     small=box.height*.63*18*unit;
     front.copy(camera.quaternion);
@@ -139,7 +149,7 @@ export function createDeskPin(scene,homeButton,slot){
        .applyMatrix4(camera.matrixWorld);
     // One focus stop and one pointer target for the whole arrangement.
     Object.assign(homeButton.style,{left:x+'px',top:y+'px',
-      width:Math.max(48,pixels*5.2)+'px',height:Math.max(48,pixels*(mobile?4.7:3.7))+'px'});
+      width:Math.max(48,pixels*5.2)+'px',height:Math.max(48,pixels*(mobile?4.8:4.1))+'px'});
   }
   function pose(t,hover,camera=homeCamera){
     root.position.lerpVectors(start,end,t);

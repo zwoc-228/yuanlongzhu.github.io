@@ -1,11 +1,6 @@
 // Bibliography follows CV 202612. Use permanent records instead of expiring signed downloads.
 export const publications=[
   {
-    date:'Forthcoming',title:'Global Residential Timeline',
-    by:'MAD Architects (Ma Yansong, Dang Qun, Yosuke Hayano, and Yuanlong Zhu)',
-    venue:'Rethinking Social Housing: China to the World',details:'Ma Yansong and Jiang Jun, Routledge',
-    access:'Publisher',url:'https://www.routledge.com/Rethinking-Social-Housing-China-to-the-World/Jun-Yansong/p/book/9781032578972'
-  },{
     date:'2026',title:'Modern Spolia: Concrete Structural Reuse as a Cultural Strategy',
     by:'Yuanlong Zhu, Kaiyi Lin, Shuaizhong Wang',
     venue:'World Architecture Review',details:'41 (4), 32–36 (in Chinese)',
@@ -26,9 +21,3 @@ export const publications=[
     access:'Issue',url:'https://www.sohu.com/a/667606587_121124716'
   }
 ];
-export const talk={
-  date:'2027',title:'Cross-Media Text Comparison as a Compilation Method: Architectural Discourse Across Media in China',
-  by:'Yuanlong Zhu',venue:'Reconsidering the Anthology in the Digital Age',
-  details:'Society of Architectural Historians, 80th Annual International Conference, Chicago, April 16, 2027',
-  access:'Accepted'
-};

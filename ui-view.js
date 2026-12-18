@@ -1,4 +1,5 @@
-import {publications,talk} from './publications.js';
+import {mountEditions} from './reader.js';
+import {publications} from './publications.js';
 import {INFO,names,indexPath,projectPath,recordsFor,nextRecord} from './content-data.js';
 
 const $=selector=>document.querySelector(selector);
@@ -18,16 +19,14 @@ function external(href,cls,label){
 }
 function bibliography(compact){
   const list=element('section','bibliography');
-  for(const item of [...publications,talk]){
-    if(!compact && (item===publications[0]||item===talk))
-      list.append(element('h2','group-title',item===talk?'Conference presentation':'Publications'));
+  for(const item of publications){
+    if(!compact && item===publications[0])
+      list.append(element('h2','group-title','Publications'));
     const name=item.url?external(item.url,'paper-title',item.title):element('span','paper-title',item.title);
     const text=element('div','citation',name);
     const date=element('span','pub-date',item.date);
     const row=element('article','paper',date,text);
-    if(compact){
-      if(item===talk)date.append(' · SAH, accepted');
-    }else{
+    if(!compact){
       text.append(element('p','authors',item.by),element('p','venue',element('cite','',item.venue),', '+item.details));
       const links=element('div','access',item.url?external(item.url,'',item.access):item.access);
       if(item.doi)links.append(external('https://doi.org/'+item.doi,'','DOI'));
@@ -41,6 +40,7 @@ function bibliography(compact){
 export function renderIndex(selected,onOpen){
   if(selected===INFO){
     $('#index-content').replaceChildren($('#profile-page').content.cloneNode(true));
+    mountEditions($('#index-content .editions'));
     return;
   }
   const all=selected===3;
@@ -68,6 +68,12 @@ export function renderIndex(selected,onOpen){
         link.lang=record.lang;
         if(!all)link.dataset.folio=folio(record);
         link.append(element('span','row-title',record.title));
+        if(!all){
+          const english=element('span','english-title',record.translation.title);
+          english.lang='en';
+          link.append(english);
+          link.setAttribute('aria-label',record.title+' · '+record.translation.title);
+        }
       }else{
         const first=record.pages[0];
         const frame=element('div','frame',pageImage(first.art[0],i<2));
@@ -111,14 +117,14 @@ function pageImage([src,width,height],eager,alt=''){
       img.src=src+'?retry=1';
       return;
     }
-    const retry=element('button','placeholder','Placeholder');
+    const retry=element('button','placeholder','Retry');
     retry.style.aspectRatio=width+'/'+height;
     retry.setAttribute('aria-label','Retry image');
     retry.onclick=()=>{
       retry.replaceWith(img);
       img.src=src+'?retry='+Date.now();
     };
-    if(img.closest('button,a'))img.replaceWith(element('span','placeholder','Placeholder'));
+    if(img.closest('button,a'))img.replaceWith(element('span','placeholder','Open image'));
     else img.replaceWith(retry);
   };
   img.src=src;
@@ -137,7 +143,12 @@ export function renderSpread(page,index,title){
   };
   const prose=(list)=>element('div','prose',...list.map(block));
   const fig=(i,caption='')=>{
-    const f=element('figure','art',pageImage(art[i],index===0,title+' · '+key+' / '+(i+1)));
+    const [src,width,height]=art[i];
+    const name=[title,String(index+1).padStart(2,'0'),art.length>1?i+1:null].filter(Boolean).join(' · ');
+    const button=element('button','plate-open',pageImage(art[i],index===0,name));
+    Object.assign(button.dataset,{src,width,height});
+    button.setAttribute('aria-label','Enlarge · '+name);
+    const f=element('figure','art',button);
     if(caption)f.append(element('figcaption','',clean(caption)));
     return f;
   };
@@ -220,19 +231,30 @@ export function renderSpread(page,index,title){
   }
   return section;
 }
-export function renderManuscript(record){
-  const title=element('h1','',record.title);
+export function renderManuscript(record,english=false){
+  const copy=english?record.translation:record;
+  const title=element('h1','',copy.title);
   title.dataset.folio=folio(record);
-  const body=element('div','manuscript-body',...record.paragraphs.map(paragraph=>element('p','',paragraph)));
-  const text=element('section','manuscript',title,body);
-  text.lang=record.lang;
+  const switcher=element('nav','languages');
+  switcher.setAttribute('aria-label','Language');
+  for(const [en,label] of [[false,'中文'],[true,'English']]){
+    const a=element('a','',label);
+    a.href=projectPath(record,en);
+    a.lang=en?'en':'zh-Hans';
+    a.hreflang=a.lang;
+    if(en===english)a.setAttribute('aria-current','page');
+    switcher.append(a);
+  }
+  const body=element('div','manuscript-body',...copy.paragraphs.map(paragraph=>element('p','',paragraph)));
+  const text=element('section','manuscript',element('header','manuscript-head',title,switcher),body);
+  text.lang=english?'en':record.lang;
   return text;
 }
 
-function renderDetail(record,onOpen){
+function renderDetail(record,onOpen,english){
   const plates=$('#project-plates');
   if(record.paragraphs){
-    plates.replaceChildren(renderManuscript(record));
+    plates.replaceChildren(renderManuscript(record,english));
   }else{
     const spreads=record.pages.map((page,i)=>renderSpread(page,i,record.title));
     plates.replaceChildren(...spreads);
@@ -243,7 +265,7 @@ function renderDetail(record,onOpen){
   const next=$('#dock-next');
   const following=nextRecord(record);
   const action=record.paragraphs?'Next text':'Next project';
-  next.title=action+' · '+following.title;
+  next.title=action+' · '+(english?following.translation.title:following.title);
   next.setAttribute('aria-label',action);
   next.onclick=()=>onOpen(following);
   if(following.cover&&!navigator.connection?.saveData){
@@ -254,7 +276,8 @@ function renderDetail(record,onOpen){
 }
 
 export function renderView(route,onOpen,{initial,keyboardNav,previous}){
-  const {state,selected,record}=route;
+  const {state,selected,record,english}=route;
+  document.body.dataset.theme=state==='home'?'desk':['writing','design','research','work','info'][selected];
   const home=state==='home',profile=selected===INFO;
   const sectionTitle=profile?'Info':names[selected]||'Work';
   const category=$('#category'),detail=$('#detail-card');
@@ -277,7 +300,7 @@ export function renderView(route,onOpen,{initial,keyboardNav,previous}){
     $('.page-actions').classList.toggle('with-profile',profile);
     $('#dock-work').hidden=selected===3;
   }
-  document.title=home?'Yuanlong Zhu — '+names.join(', '):(record?.title||sectionTitle)+' — Yuanlong Zhu';
+  document.title=home?'Yuanlong Zhu — '+names.join(', '):(english?record.translation.title:record?.title||sectionTitle)+' — Yuanlong Zhu';
   // Retain the active sheet under the moving objects until they reach the desk.
   category.inert=home||!!record;
   detail.inert=home||!record;
@@ -291,7 +314,7 @@ export function renderView(route,onOpen,{initial,keyboardNav,previous}){
   category.hidden=!!record;
   detail.hidden=!record;
   if(record){
-    renderDetail(record,onOpen);
+    renderDetail(record,onOpen,english);
   }else{
     $('#category-title').textContent=sectionTitle;
     $('#project-plates').replaceChildren();

@@ -45,7 +45,7 @@ function keyframe({plane,radius},base){
 function heading(panel,record){
   if(!record?.paragraphs)return null;
   const el=panel.querySelector('.work[data-id="'+record.id+'"] .row-title,.manuscript h1');
-  if(!el)return null;
+  if(!el||el.textContent!==record.title)return null;
   const box=el.getBoundingClientRect();
   const css=getComputedStyle(el);
   if(!box.width||!box.height||box.top<parseFloat(getComputedStyle(panel).paddingTop)-1||box.bottom>innerHeight-76)return null;
@@ -118,7 +118,7 @@ export function changePage(previous,next,back,commit){
   const sign=axis==='Y'?direction:Math.sign(next.selected-previous.selected)||direction;
   const shift=value=>'translate'+axis+'('+(value*sign)+'px)';
   // Use the same boundary for both text layers. Only the image spans this point.
-  const duration=dest?145:110;
+  const duration=dest?130:95;
   animate(sheet,[{opacity:1},{opacity:0}],duration,0,'cubic-bezier(.4,0,.68,1)');
   animate(retired,[{transform:'none'},{transform:shift(-6)}],duration,0,'ease-in');
   let last=animate(enter,[{opacity:0,translate:axis==='Y'?'0 '+sign*8+'px':sign*8+'px 0'},
