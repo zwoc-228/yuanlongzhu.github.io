@@ -40,7 +40,7 @@ function cancel(){stopMotion?.()}
 
 export function changePage(previous,next,back,commit){
   cancel();
-  if(!previous||previous.state==='home'||next.state==='home'||reduce.matches||
+  if(!previous||previous.path===next.path||previous.state==='home'||next.state==='home'||reduce.matches||
       !Element.prototype.animate||document.hidden||document.body.classList.contains('is-transitioning')){
     commit();
     return;
@@ -49,9 +49,9 @@ export function changePage(previous,next,back,commit){
   const old=document.querySelector(previous.record?'#detail-card':'#category');
   const target=document.querySelector(next.record?'#detail-card':'#category');
   const shared=!!previous.record!==!!next.record ? previous.record||next.record : null;
-  const source=cover(old,shared);
+  const source=cover(old,shared||previous.record);
   const sheet=document.createElement('div');
-  sheet.className='page-surface leaving';
+  sheet.className='page-surface leaving'+(previous.record?' reading-surface':'');
   sheet.inert=true;
   sheet.setAttribute('aria-hidden','true');
   const offset=old.scrollTop;
@@ -66,7 +66,10 @@ export function changePage(previous,next,back,commit){
   sheet.scrollTop=offset;
   commit();
 
-  const dest=source?.img.naturalWidth&&cover(target,shared);
+  const dest=source?.img.naturalWidth&&shared&&cover(target,shared);
+  const incoming=previous.record&&next.record&&cover(target,next.record);
+  const turn=source?.img.naturalWidth&&incoming&&
+    Math.abs(source.plane.y-incoming.plane.y)<2&&Math.abs(source.plane.width-incoming.plane.width)<2;
   const animations=[];
   const animate=(node,frames,duration,delay=0,easing=ease)=>{
     const a=node.animate(frames,{duration,delay,easing,fill:'both'});
@@ -88,26 +91,35 @@ export function changePage(previous,next,back,commit){
   for(const event of ['wheel','touchstart','pointerdown','keydown','resize']){
     window.addEventListener(event,cancel,{capture:true,passive:true,signal:events.signal});
   }
-  let last;
-  if(dest){
-    const width=Math.max(source.plane.width,dest.plane.width);
+  // The cover carries the eye through the change. Move only the printed matter
+  // inside each scrollport, leaving the navigation and scrollbar stationary.
+  const enter=target.querySelector(next.record?'.plates':'.gallery');
+  const axis=previous.record||next.record?'Y':'X';
+  const sign=axis==='Y'?direction:Math.sign(next.selected-previous.selected)||direction;
+  const shift=value=>'translate'+axis+'('+(value*sign)+'px)';
+  const duration=dest?155:128;
+  animate(sheet,[{opacity:1},{opacity:0}],duration,0,'cubic-bezier(.4,0,.68,1)');
+  animate(retired,[{transform:'none'},{transform:shift(-9)}],duration,0,'ease-in');
+  let last=animate(enter,[{opacity:0,translate:axis==='Y'?'0 '+sign*19+'px':sign*19+'px 0'},
+                         {opacity:1,translate:'0 0'}],dest?325:305,duration-15);
+  if(dest||turn){
+    const width=dest?Math.max(source.plane.width,dest.plane.width):source.plane.width;
     flight=source.img.cloneNode();
     flight.className='moving-cover';
     flight.alt='';
     flight.loading='eager';
     flight.style.width=width+'px';
-    source.element.style.visibility=dest.element.style.visibility='hidden';
+    source.element.style.visibility='hidden';
     main.append(flight);
-    animate(sheet,[{opacity:1,transform:'none'},{opacity:0,transform:'translateY('+(-12*direction)+'px)'}],155);
-    animate(target,[{opacity:0,transform:'translateY('+(22*direction)+'px)'},{opacity:1,transform:'none'}],330,150);
-    last=animate(flight,[keyframe(source,width),keyframe(dest,width)],540,0,'cubic-bezier(.33,.04,.13,1)');
-  }else{
-    // A single moving boundary replaces the old page. Text never double-exposes.
-    const sign=previous.record||next.record?direction:Math.sign(next.selected-previous.selected)||direction;
-    const inset=sign>0?'inset(0 100% 0 0)':'inset(0 0 0 100%)';
-    animate(target,[{transform:'translateX('+(sign*28)+'px)'},{transform:'none'}],405);
-    last=animate(sheet,[{clipPath:'inset(0 0 0 0)',transform:'none'},
-      {clipPath:inset,transform:'translateX('+(-sign*18)+'px)'}],405);
+    if(dest){
+      dest.element.style.visibility='hidden';
+      last=animate(flight,[keyframe(source,width),keyframe(dest,width)],535,0,'cubic-bezier(.32,.06,.15,1)');
+    }else{
+      // Only the photograph turns. No dividing line passes through the text.
+      const start=keyframe(source,width);
+      const end={...start,clipPath:back?'inset(100% 0 0 0 round 0px)':'inset(0 0 100% 0 round 0px)'};
+      last=animate(flight,[start,end],405,105,'cubic-bezier(.38,.05,.18,1)');
+    }
   }
   last.onfinish=()=>{if(stopMotion===finish)finish()};
 }

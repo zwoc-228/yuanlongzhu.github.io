@@ -195,6 +195,11 @@ function renderDetail(record,onOpen){
   const following=ORDER[(ORDER.indexOf(record)+1)%ORDER.length];
   next.title='Next project · '+following.title;
   next.onclick=()=>onOpen(following);
+  if(following.cover&&!navigator.connection?.saveData){
+    const preload=new Image();
+    preload.fetchPriority='low';
+    preload.src=following.cover;
+  }
 }
 
 export function renderView(route,onOpen,{initial,keyboardNav,previous}){

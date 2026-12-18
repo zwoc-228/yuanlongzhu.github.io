@@ -67,6 +67,14 @@
   scrollbar-gutter:stable both-edges;scroll-padding-block:var(--nav-space) var(--end-space);
   padding:var(--nav-space) var(--gutter) var(--end-space);background:var(--paper)
 }
+/* Give the reading controls a clear margin even on the last line of copy. */
+#detail-card,.reading-surface{
+  bottom:calc(var(--foot) + 62px);padding-bottom:28px;scroll-padding-bottom:28px
+}
+.detail-open main::after{
+  content:"";position:fixed;left:0;right:0;bottom:calc(var(--foot) + 61px);
+  height:17px;background:linear-gradient(transparent,#fff);z-index:5;pointer-events:none
+}
 .page-surface.leaving{z-index:2;pointer-events:none;overflow-y:hidden}
 .moving-cover{position:fixed;left:0;top:0;height:auto;display:block;pointer-events:none;transform-origin:0 0;z-index:4}
 .is-transitioning .page-surface{
@@ -88,7 +96,7 @@
   position:absolute;inset:0;display:block;width:100%;height:100%;
   object-fit:cover;object-position:50% 50%;transition:transform .78s var(--ease)
 }
-.work[data-id=information-relays] img{object-position:50% 73%}
+.work[data-id=information-relays] img{object-position:50% 56%}
 .work[data-id=resource-paradox] img{object-position:50% 60%}
 .work[data-id=static-travel] img{object-position:50% 58%}
 .caption{display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding-top:clamp(12px,1.12vw,18px)}
@@ -159,7 +167,7 @@
 .folio[data-page="227"] .duet>.prose{grid-column:2/7;align-self:center;font-size:var(--subheading);letter-spacing:-.03em;line-height:1.25}
 .folio[data-page="227"] .duet>.art{grid-column:8/11}
 .art{align-self:start}
-.art img{display:block;width:100%;height:auto}
+.art img{display:block;width:100%;height:auto;background:#f6f6f5}
 figcaption{margin-top:10px}
 .caption-pair{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
 .asymmetric,.sequence{
@@ -218,6 +226,11 @@ html[data-renderer=fallback] :is([data-category="1"],[data-dock="1"])::before{
 }
 html[data-renderer=fallback] :is([data-category="2"],[data-dock="2"])::before{background:#f0f1f4;transform:rotate(-4deg);box-shadow:-3px -2px 0 #d5d8dc,1px 3px 9px #2434461c}
 
+@media(min-width:1021px) and (min-height:610px){
+  .folio:not([data-page="216"]) .opening>.art{
+    width:100%;max-width:max(72%,calc((100svh - var(--nav-space) - var(--foot) - 100px)*.706))
+  }
+}
 @media(max-width:1020px){
   :root{--gutter:4vw;--gap:20px;--title:clamp(39px,4.6vw,48px)}
   .opening .project-info{grid-column:6/-1}
@@ -270,6 +283,9 @@ html[data-renderer=fallback] :is([data-category="2"],[data-dock="2"])::before{ba
   :root{--model-top:max(4px,env(safe-area-inset-top));--model-size:32px;--nav-space:calc(var(--model-top) + 65px);--foot:max(6px,env(safe-area-inset-bottom))}
   .model-dock span{font-size:12px}
   .opening>.art{width:min(74%,360px)}
+  .page-actions button{height:38px}
+  #detail-card,.reading-surface{bottom:calc(var(--foot) + 50px)}
+  .detail-open main::after{bottom:calc(var(--foot) + 49px)}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}

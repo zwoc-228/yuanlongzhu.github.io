@@ -27,7 +27,7 @@ const digest=crypto.createHash('sha256');
 for(const f of [...sourceFiles,'scripts/build.mjs'])digest.update(f).update(fs.readFileSync(path.join(root,f)));
 const version=digest.digest('hex').slice(0,12);
 function versionImports(file,bytes){
- if(!sourceFiles.includes(file)||file.startsWith('assets/'))return bytes;
+ if(!sourceFiles.includes(file))return bytes;
  const pattern=file.endsWith('.html')?/(?:src|href)=["']([^"']+\.(?:css|js))(?=["'])/g
    :file.endsWith('.css')?/@import\s+(?:url\()?['"]([^'"]+\.css)(?=['"])/g
    :/(?:from|import)\s*['"](\.\.?\/[^'"]+\.js)(?=['"])/g;
@@ -41,7 +41,12 @@ const hashes={};for(const f of [...files].sort()){
  fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,bytes);
  hashes[f]=crypto.createHash('sha256').update(bytes).digest('hex');
 }
-fs.writeFileSync(path.join(out,'build-manifest.json'),JSON.stringify({build:'round78',files:hashes},null,2));
+// A bare nested import would instantiate a second copy of Three.js in the browser.
+for(const file of sourceFiles.filter(f=>f.endsWith('.js'))){
+ const built=fs.readFileSync(path.join(out,file),'utf8');
+ if(/['"][^'"]*\/three\.module\.js['"]/.test(built))throw Error('Unversioned Three.js in '+file);
+}
+fs.writeFileSync(path.join(out,'build-manifest.json'),JSON.stringify({build:'round79',files:hashes},null,2));
 for(const [f,hash] of Object.entries(hashes)){
  if(crypto.createHash('sha256').update(fs.readFileSync(path.join(out,f))).digest('hex')!==hash)throw Error('Copy mismatch: '+f);
 }
