@@ -1,5 +1,5 @@
 import {publications,talk} from './publications.js';
-import {names,indexPath,projectPath,recordsFor,nextRecord} from './content-data.js';
+import {INFO,names,indexPath,projectPath,recordsFor,nextRecord} from './content-data.js';
 
 const $=selector=>document.querySelector(selector);
 
@@ -39,6 +39,10 @@ function bibliography(compact){
 }
 
 export function renderIndex(selected,onOpen){
+  if(selected===INFO){
+    $('#index-content').replaceChildren($('#profile-page').content.cloneNode(true));
+    return;
+  }
   const all=selected===3;
   const gallery=element('div',all?'gallery overview':['gallery register writings','gallery designs','gallery register research'][selected]);
   gallery.dataset.section=(names[selected]||'Work').toLowerCase();
@@ -251,7 +255,8 @@ function renderDetail(record,onOpen){
 
 export function renderView(route,onOpen,{initial,keyboardNav,previous}){
   const {state,selected,record}=route;
-  const home=state==='home';
+  const home=state==='home',profile=selected===INFO;
+  const sectionTitle=profile?'Info':names[selected]||'Work';
   const category=$('#category'),detail=$('#detail-card');
   document.body.classList.toggle('home',home);
   document.body.classList.toggle('index',!home);
@@ -264,19 +269,22 @@ export function renderView(route,onOpen,{initial,keyboardNav,previous}){
     if(i===selected&&!home)button.setAttribute('aria-current','page');
     else button.removeAttribute('aria-current');
   });
+  if(profile)$('#dock-info').setAttribute('aria-current','page');
+  else $('#dock-info').removeAttribute('aria-current');
   // Keep the outgoing controls in place until the desk has come back.
   if(!home){
     $('.page-actions').classList.toggle('with-reading',!!record);
+    $('.page-actions').classList.toggle('with-profile',profile);
     $('#dock-work').hidden=selected===3;
   }
-  document.title=home?'Yuanlong Zhu — '+names.join(', '):(record?.title||names[selected]||'Work')+' — Yuanlong Zhu';
+  document.title=home?'Yuanlong Zhu — '+names.join(', '):(record?.title||sectionTitle)+' — Yuanlong Zhu';
   // Retain the active sheet under the moving objects until they reach the desk.
   category.inert=home||!!record;
   detail.inert=home||!record;
   if(home){
     if(keyboardNav&&!initial){
       const index=previous?.selected;
-      $(index<3?'[data-category="'+index+'"]':'#archive')?.focus({preventScroll:true});
+      $(index===INFO?'#desk-info':index<3?'[data-category="'+index+'"]':'#archive')?.focus({preventScroll:true});
     }
     return;
   }
@@ -285,13 +293,14 @@ export function renderView(route,onOpen,{initial,keyboardNav,previous}){
   if(record){
     renderDetail(record,onOpen);
   }else{
-    $('#category-title').textContent=names[selected]||'Work';
+    $('#category-title').textContent=sectionTitle;
     $('#project-plates').replaceChildren();
     renderIndex(selected,onOpen);
   }
   restoreView();
   if(!initial){
     if(record)$('#detail-title').focus({preventScroll:true});
+    else if(profile)$('#index-content .profile h2').focus({preventScroll:true});
     else if(keyboardNav){
       const link=previous?.record&&$('.work[data-id="'+previous.record.id+'"]');
       (link||$('.model-dock [aria-current]')||$('.work'))?.focus({preventScroll:true});

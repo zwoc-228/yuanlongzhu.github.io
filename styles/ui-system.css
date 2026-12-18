@@ -8,25 +8,35 @@
 }
 .home :is(.model-dock,.page-actions){visibility:hidden;pointer-events:none}
 .model-dock{top:var(--model-top);gap:clamp(7px,1vw,20px)}
-.model-dock button{position:relative;width:min(23vw,clamp(82px,6vw,104px));height:var(--model-size)}
-.model-dock button::after{content:"";position:absolute;inset:-6px 0 -22px}
+.model-dock :is(button,a){position:relative;width:min(23vw,clamp(82px,6vw,104px));height:var(--model-size)}
+.model-dock :is(button,a)::after{content:"";position:absolute;inset:-6px 0 -22px}
 .model-dock span{
   position:absolute;top:calc(100% + 1px);left:50%;translate:-50% 0;
   color:var(--secondary);font-size:15px;line-height:1.3;
   transition:color .22s
 }
-.model-dock button:is([aria-current],:hover,:focus-visible) span{color:var(--ink)}
-.model-dock button[aria-current] span{font-weight:500}
-.model-dock button:focus-visible{outline:none}
-.model-dock button:focus-visible span{outline:2px solid #375c71;outline-offset:4px}
+.model-dock :is(button,a):is([aria-current],:hover,:focus-visible) span{color:var(--ink)}
+.model-dock :is(button,a)[aria-current] span{font-weight:500}
+.model-dock :is(button,a):focus-visible{outline:none}
+.model-dock :is(button,a):focus-visible span{outline:2px solid #375c71;outline-offset:4px}
 .index main::before,.home.is-transitioning main::before{
   content:"";pointer-events:none;position:fixed;inset:0 0 auto;height:var(--nav-space);z-index:6;
   background:linear-gradient(#fff calc(100% - 22px),#fff0)
 }
 
-/* The acrylic edge is shared by the profile, handle and toolbar. */
+#dock-info{text-decoration:none}
+#dock-info span{
+  font:400 clamp(23px,1.5vw,28px)/1 Caveat,cursive;
+  top:calc(100% - 4px);transform:rotate(-5deg);color:#55473e
+}
+#dock-info:is(:hover,:focus-visible,[aria-current]) span{color:#b73824}
+@media(max-width:480px),(max-height:500px){
+  #dock-info span{font-size:21px;top:calc(100% - 3px)}
+}
+
+/* The acrylic edge is shared by the handle and toolbar. */
 .site-header,.page-actions{bottom:var(--foot);border-radius:99px}
-#archive::before,.page-actions::before,#info{
+#archive::before,.page-actions::before{
   background:linear-gradient(125deg,#ffffffed,#eff3f6b8 53%,#ffffffc7);
   -webkit-backdrop-filter:blur(22px) saturate(125%);backdrop-filter:blur(22px) saturate(125%);
   box-shadow:inset 0 1px 1px #fff,inset 0 -1px 2px #63747f17,0 0 0 1px #2736470c,
@@ -65,6 +75,8 @@
 .page-actions::before{width:calc(var(--slot)*var(--count) + 8px)}
 .page-actions:has(#dock-work[hidden]){--count:1}
 .page-actions.with-reading{--count:5}
+.page-actions.with-profile{--count:3}
+.page-actions.with-profile #dock-back{display:grid}
 .page-actions button{width:var(--slot);pointer-events:auto}
 .page-actions button svg{pointer-events:none}
 .page-actions button.reading{display:none}
@@ -98,10 +110,16 @@
    Fade the ink at the dock and footer so the dots have no white seams. */
 body::after{
   content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
-  background:radial-gradient(circle,#7b705c36 .55px,transparent 1px) center top/21px 21px,#faf9f1;
+  --dot:#aea28f;
+  background:
+    radial-gradient(circle,var(--dot) .94px,transparent 1.49px) center top / 24px 24px,
+    url('./grain.svg') left top / 224px 224px,
+    linear-gradient(105deg,#faf7ec,#fffdf4 42%,#faf7ec);
+
   opacity:0;transition:opacity .32s var(--ease)
 }
 .index.on-paper::after{opacity:1}
+.detail-open.on-paper::after{--dot:#c1b6a4}
 .is-transitioning.on-paper::after{opacity:var(--arrival,0);transition:none}
 body.on-paper main::before,body.on-paper main::after{content:none}
 .on-paper .page-surface{
@@ -217,7 +235,7 @@ body.on-paper main::before,body.on-paper main::after{content:none}
 .plates *{min-width:0}
 .plates :is(h1,h2,p,figcaption,.source-m){overflow-wrap:anywhere}
 .plates h1{font-size:var(--title);line-height:1.05;letter-spacing:-.026em}
-.plates h2,#info h2{font-size:var(--heading);line-height:1.1;letter-spacing:-.021em}
+.plates h2{font-size:var(--heading);line-height:1.1;letter-spacing:-.021em}
 .plates p{text-wrap:pretty}
 #detail-title:focus{outline:none}
 .opening,.duet,.essay,.folio>.prose{
@@ -306,62 +324,43 @@ figcaption{margin-top:10px}
   .manuscript h1::before{left:50%;translate:-50% 0}
 }
 
-/* A translucent panel. Keep the desk visible right up to the bevel. */
-#info{
-  font-family:var(--type);position:fixed;width:min(1120px,calc(100vw - 64px));max-width:none;
-  --profile-height:calc(100dvh - max(56px,env(safe-area-inset-top) + env(safe-area-inset-bottom)));
-  max-height:var(--profile-height);overflow:hidden;
-  padding:0;border:1px solid #ffffffbd;border-radius:24px;color:#1a242b;
-  background:linear-gradient(118deg,#ffffffd4 0%,#f0f4f788 40%,#e7eef2ba 85%,#f8fcffcf);
-  -webkit-backdrop-filter:blur(36px) saturate(124%);backdrop-filter:blur(36px) saturate(124%);
-  box-shadow:inset 0 1px 1px #fff,inset 0 -2px 3px #52647712,0 0 0 1px #425b6e12,
-             0 4px 12px #27415309,0 24px 76px -18px #25384b33
+/* An independent biography page, set to one reading measure. */
+.gallery.profile{
+  display:flex;flex-direction:column;justify-content:center;
+  max-width:min(100%,32em);min-height:calc(100svh - var(--nav-space) - var(--end-space));
+  font-size:clamp(20px,1.54vw,25px);line-height:1.45;letter-spacing:-.005em;
+  gap:clamp(24px,3.9svh,48px);padding:clamp(14px,2.4vh,30px) 0
 }
-#info::backdrop{
-  background:#c2cdd52b;transition:opacity .2s;
-  -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)
+.profile h2{
+  font-size:clamp(47px,5vw,82px);font-weight:400;letter-spacing:-.043em;
+  margin-left:-.035em;line-height:1.02;outline:none
 }
-@starting-style{#info[open]::backdrop{opacity:0}}
-#info.closing::backdrop{opacity:0}
-#info .close{
-  position:absolute;right:9px;top:9px;z-index:1;width:44px;height:44px;
-  display:grid;place-items:center;border-radius:50%;transition:background-color .24s
+.profile header p,.profile .degrees{
+  color:#57564f;letter-spacing:0;font-size:clamp(16px,1.18vw,19px);line-height:1.45
 }
-#info .close:is(:hover,:focus-visible){background:#ffffff94}
-#info-body{
-  max-height:calc(var(--profile-height) - 2px);overflow:auto;overscroll-behavior:contain;
-  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.78fr);
-  gap:clamp(38px,5.4vh,78px) clamp(32px,4vw,72px);align-items:start;
-  padding:clamp(52px,5vw,76px) clamp(48px,4.75vw,76px);
-  font-size:clamp(18px,1.45vw,22px);line-height:1.46
-}
-#info h2{
-  font-size:clamp(56px,5.6vw,84px);line-height:.96;letter-spacing:-.046em;
-  max-width:4.6em
-}
+.profile header p{margin-top:8px;text-wrap:balance}
 .profile-text p{text-wrap:pretty}
-.profile-text p+p{margin-top:.9em}
-.degrees,.profile-link{font-size:clamp(15px,1.16vw,17px);line-height:1.42}
-.degrees{grid-column:2;color:#394a54}
-.degrees p+p{margin-top:.36em}
-.profile-link{
-  grid-column:1;grid-row:2;align-self:end;justify-self:start;
-  display:inline-flex;align-items:center;gap:7px;text-decoration:none;padding-block:6px
+.profile-text p+p{margin-top:.86em}
+.degrees p+p{margin-top:.28em}
+.profile-links{
+  display:flex;flex-wrap:wrap;gap:0 clamp(24px,2.65vw,52px);
+  margin-top:-.4em;font-size:clamp(18px,1.36vw,22px)
 }
-.profile-link svg{transition:transform .28s var(--ease);margin-top:-3px}
-.profile-link:hover svg{transform:translate(2px,-2px)}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
-  #info{background:#f4f7f9f7}
+.profile-links a{
+  display:inline-flex;align-items:center;gap:.35em;min-height:44px;
+  text-decoration:none;transition:color .2s
 }
-@media(max-width:850px){
-  #info{width:min(570px,calc(100vw - 28px));--profile-height:calc(100dvh - 42px);border-radius:19px}
-  #info-body{grid-template-columns:minmax(0,1fr);gap:24px;padding:42px 26px 24px;font-size:18px}
-  #info h2{font-size:clamp(34px,9vw,49px);max-width:none;padding-right:16px}
-  #info .close{top:4px;right:4px;background:#f6fafcbf}
-  .degrees,.profile-link{grid-column:auto;grid-row:auto}
+.profile-links svg{color:#b0442e;transform:translateY(-.09em);transition:transform .28s var(--ease)}
+.profile-links a:is(:hover,:focus-visible){color:#ab3825}
+.profile-links a:is(:hover,:focus-visible) svg{transform:translate(2px,calc(-.09em - 2px))}
+@media(max-width:760px){
+  .gallery.profile{font-size:19px;line-height:1.5;padding:16px 1vw 0;gap:25px}
+  .profile h2{font-size:clamp(39px,11.5vw,56px)}
+  .profile header p,.profile .degrees{font-size:16px}
+  .profile-links{gap:0 5.2vw;font-size:17px}
+  .profile-links a{gap:4px}
 }
 
-/* Keep navigation usable if WebGL is unavailable or the context is lost. */
 /* The flat fallback keeps the four entry points even after context loss. */
 .flat-pins,html[data-renderer=fallback] #scene{display:none}
 html[data-renderer=fallback] .object-label{
@@ -369,18 +368,19 @@ html[data-renderer=fallback] .object-label{
   width:min(12vw,26vh)!important;height:auto!important;aspect-ratio:.8
 }
 html[data-renderer=fallback] [data-category="0"]{left:17%!important;top:56%!important;rotate:-15deg}
-html[data-renderer=fallback] [data-category="1"]{left:40%!important;top:44%!important}
-html[data-renderer=fallback] [data-category="2"]{left:62%!important;top:44%!important;rotate:12deg}
-html[data-renderer=fallback] :is(.object-label,.model-dock button)::before{
+html[data-renderer=fallback] [data-category="1"]{left:41%!important;top:44%!important}
+html[data-renderer=fallback] [data-category="2"]{left:64%!important;top:48%!important;rotate:12deg}
+html[data-renderer=fallback] :is(.object-label,.model-dock :is(button,a))::before{
   content:"";display:block;width:100%;height:100%;border-radius:3px;box-shadow:0 3px 12px #12203316
 }
-html[data-renderer=fallback] .model-dock button::before{width:calc(var(--model-size)*.58);height:73%;margin:auto;border-radius:1px}
+html[data-renderer=fallback] .model-dock :is(button,a)::before{width:calc(var(--model-size)*.58);height:73%;margin:auto;border-radius:1px}
 html[data-renderer=fallback] :is([data-category="0"],[data-dock="0"])::before{background:linear-gradient(90deg,#ee620b 6%,#ff7420 8%)}
 html[data-renderer=fallback] :is([data-category="1"],[data-dock="1"])::before{
   background:linear-gradient(#bbc1c3 47%,transparent 47% 53%,#2c496a 53%) left/47% 100% no-repeat,
              linear-gradient(#a7cfd4 47%,transparent 47% 53%,#b5b5ba 53%) right/47% 100% no-repeat;box-shadow:none
 }
 html[data-renderer=fallback] :is([data-category="2"],[data-dock="2"])::before{background:#f0f1f4;transform:rotate(-4deg);box-shadow:-3px -2px 0 #d5d8dc,1px 3px 9px #2434461c}
+html[data-renderer=fallback] [data-category="2"]::before{translate:9% 8%;box-shadow:-2.5vmin -2vmin 0 #d5d8dc,1px 3px 9px #2434461c}
 
 @media(min-width:1021px) and (min-aspect-ratio:17/10){
   .opening>.art{grid-column:1/6;width:100%;max-width:max(82%,57svh)}
@@ -445,7 +445,7 @@ html[data-renderer=fallback] :is([data-category="2"],[data-dock="2"])::before{ba
   .detail-open main::after{bottom:calc(var(--foot) + 49px)}
 }
 @media(prefers-reduced-motion:reduce){
-  *,*::before,*::after,#info::backdrop{animation:none!important;transition:none!important}
+  *,*::before,*::after{animation:none!important;transition:none!important}
   .work:hover img{transform:none}
 }
 
@@ -507,10 +507,9 @@ html[data-renderer=fallback] :is([data-category="2"],[data-dock="2"])::before{ba
 body{font-optical-sizing:none;font-variation-settings:"opsz" 28;font-synthesis:none}
 cite,em{font-style:normal}
 .model-dock span{font-size:clamp(15px,1vw,18px)}
-.model-dock button::after{inset:-5px 0 -22px}
 .overview .work,.paper{transition:color .25s var(--ease)}
 html[data-renderer=fallback] #desk-info{
-  --pin-size:clamp(15px,2.7vw,50px);left:84%!important;top:56%!important;
+  --pin-size:clamp(15px,2.7vw,50px);left:85%!important;top:59%!important;
   width:calc(5 * var(--pin-size))!important;height:calc(3.65 * var(--pin-size))!important
 }
 html[data-renderer=fallback] .flat-pins{display:block;pointer-events:none}
@@ -527,13 +526,13 @@ html[data-renderer=fallback] .flat-pins i:nth-child(3){left:19%;top:72%;transfor
 html[data-renderer=fallback] .flat-pins i:nth-child(4){left:69%;top:80%;transform:rotate(126deg)}
 @media(max-aspect-ratio:1/1){
   html[data-renderer=fallback] .object-label{width:min(25vw,10vh)!important}
-  html[data-renderer=fallback] [data-category="0"]{left:42%!important;top:16%!important}
-  html[data-renderer=fallback] [data-category="1"]{left:58%!important;top:36%!important}
-  html[data-renderer=fallback] [data-category="2"]{left:58%!important;top:57%!important}
-  html[data-renderer=fallback] #desk-info{--pin-size:min(7.5vw,3.9vh);left:42%!important;top:78%!important}
+  html[data-renderer=fallback] [data-category="0"]{left:44%!important;top:16%!important}
+  html[data-renderer=fallback] [data-category="1"]{left:56%!important;top:36%!important}
+  html[data-renderer=fallback] [data-category="2"]{left:56%!important;top:57%!important}
+  html[data-renderer=fallback] #desk-info{--pin-size:min(7.5vw,3.9vh);left:44%!important;top:78%!important}
 }
 @media(max-width:480px){
   .model-dock{gap:0}
-  .model-dock button{width:24vw}
+  .model-dock :is(button,a){width:24vw}
   .model-dock span{font-size:14px}
 }

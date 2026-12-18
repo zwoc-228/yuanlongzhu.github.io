@@ -22,24 +22,18 @@ send('click',{detail:0});assert.equal(opened,2);
 send('pointerdown',{pointerType:'mouse'});send('click',{detail:1});
 assert.equal(opened,3);
 console.log('PASS: mouse hover, touch reveal & second tap, outside dismiss, keyboard enter.');
-const panel=Object.assign(new EventTarget(),{classList:b.classList}),close={},body={scrollTop:276},motion={matches:false};
-panel.querySelector=q=>q==='.close'?close:body;
-panel.showModal=()=>panel.open=true;
-panel.close=()=>panel.open=false;
-let animation;
-panel.animate=()=>animation={playbackRate:1,play(){},cancel(){}};
-const desk={},dock={};
-bindProfile(panel,[desk,dock],motion);
-for(const button of [desk,dock]){
- button.onclick();
- assert(panel.open);
- assert.equal(body.scrollTop,0);
- close.onclick();assert(animation.playbackRate<0);animation.onfinish();
- assert(!panel.open);
- button.onclick();panel.dispatchEvent(new Event('cancel',{cancelable:true}));
- animation.onfinish();assert(!panel.open);
- button.onclick();window.dispatchEvent(new Event('popstate'));
- assert(!panel.open);
+const desk=new EventTarget(),dock=new EventTarget();
+let visits=0;
+bindProfile([desk,dock],()=>visits++);
+for(const el of [desk,dock]){
+ const click=props=>el.dispatchEvent(Object.assign(new Event('click',{cancelable:true}),props));
+ const before=visits;
+ for(const props of [{metaKey:true},{ctrlKey:true},{altKey:true},{shiftKey:true},{button:1}]){
+   assert(click(props),'Leave native link actions intact');
+ }
+ assert.equal(visits,before);
+ assert(!click({detail:0}));
+ assert(!click({detail:1,button:0}));
+ assert.equal(visits,before+2);
 }
-motion.matches=true;dock.onclick();close.onclick();assert(!panel.open);
-console.log('PASS: profile open, dismiss, Escape, history, reduced motion.');
+console.log('PASS: both pins open Info via keyboard and pointer and preserve modified clicks.');

@@ -86,7 +86,7 @@ export function createDeskPin(scene,homeButton,slot){
   const vary=range=>(Math.random()-.5)*2*range;
   // Sample four separated patches only once. A resize or a back gesture
   // must reproduce the same arrangement, including the contact shadows.
-  const fallen=[[-1.21,-1.62,-.92],[1.39,-.68,.16],[-1.55,.92,2.78],[.92,1.66,.71]]
+  const fallen=[[-1.18,-1.39,-.51],[1.46,-.6,.47],[-1.43,.82,2.64],[.77,1.64,1.04]]
     .map(([x,z,a])=>{
       x+=vary(.12);z+=vary(.14);a+=vary(.22);
       const axis=new T.Vector3(Math.cos(a),sideSlope,Math.sin(a)).normalize();
@@ -116,8 +116,8 @@ export function createDeskPin(scene,homeButton,slot){
     // Reflect the book's projected position to complete the arc. In portrait
     // the desk runs down the screen and the two outer objects align vertically.
     const reach=w/2-book.centerX;
-    const x=mobile?book.centerX:w/2+reach*1.02;
-    const y=mobile?Math.min(.78*h,h-95):book.minY+book.height*.5;
+    const x=mobile?book.centerX:w/2+reach*1.055;
+    const y=mobile?Math.min(.78*h,h-95):book.minY+book.height*.5+reach*.051;
     const pixels=mobile?Math.min(h*.039,w*.079,44):Math.min(reach*.086,80);
     const ray=new T.Raycaster();
     ray.setFromCamera(new T.Vector2(x*2/w-1,1-y*2/h),camera);

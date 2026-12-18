@@ -11,6 +11,7 @@
   <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#ffffff}html[data-boot="loading"] body::before{content:"";position:fixed;inset:0;z-index:9999;background:#ffffff}</style>
   <link rel="preload" href="assets/type/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/type/song-sc.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/type/caveat.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="home">
@@ -25,7 +26,7 @@
     <button data-dock="0" aria-label="Writing"><span>Writing</span></button>
     <button data-dock="1" aria-label="Design"><span>Design</span></button>
     <button data-dock="2" aria-label="Research"><span>Research</span></button>
-    <button id="dock-info" data-dialog="about" aria-haspopup="dialog"><span>Info</span></button>
+    <a id="dock-info" data-profile href="#info"><span>Info</span></a>
   </nav>
   <nav class="page-actions" aria-label="Page controls">
     <button class="reading" id="dock-back" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
@@ -46,9 +47,9 @@
       <button data-category="2" class="object-label object-label--research">
         <em>Research</em>
       </button>
-      <button id="desk-info" data-dialog="about" aria-label="Info" title="Info" aria-haspopup="dialog">
+      <a id="desk-info" data-profile href="#info" aria-label="Info">
         <span class="flat-pins" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-      </button>
+      </a>
     </div>
 
     <section id="category" class="page-surface" aria-labelledby="category-title" hidden>
@@ -60,22 +61,27 @@
     </article>
   </main>
 
-  <dialog id="info" aria-labelledby="info-title">
-    <button class="close" aria-label="Close"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    <div id="info-body">
-      <h2 id="info-title">Yuanlong Zhu</h2>
+  <template id="profile-page">
+    <article class="gallery profile">
+      <header>
+        <h2 tabindex="-1">Yuanlong Zhu</h2>
+        <p>PhD Student, Built Environment, University of Washington</p>
+      </header>
       <div class="profile-text">
         <p>My preliminary research focuses on the history of modern architecture in China, particularly the relationships among architecture, media, and ideologies in the early twentieth century. I am especially interested in how nationalism interacted with foreign architectural forms and practices.</p>
         <p>I am also interested in studying architectural communities and the career paths of architects, the historical transformation of architectural institutions from a sociological perspective, and the relationship between the development of social housing and public policy.</p>
       </div>
       <div class="degrees">
-        <p>PhD Student, Built Environment, University of Washington</p>
         <p>M.S. Advanced Architectural Design, Columbia University (2024)</p>
         <p>B.Arch., Huazhong University of Science and Technology, China (2023)</p>
       </div>
-      <a class="profile-link" href="https://linkedin.com/in/yuanlongzhu" target="_blank" rel="noopener noreferrer">LinkedIn<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
-    </div>
-  </dialog>
+      <nav aria-label="Profile links" class="profile-links">
+        <a href="documents/Yuanlong-Zhu-CV.pdf" target="_blank" rel="noopener noreferrer">CV<svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M3 3h10v10"/></svg></a>
+        <a href="documents/Yuanlong-Zhu-Resume.pdf" target="_blank" rel="noopener noreferrer">Résumé<svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M3 3h10v10"/></svg></a>
+        <a href="https://linkedin.com/in/yuanlongzhu" target="_blank" rel="noopener noreferrer">LinkedIn<svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M3 3h10v10"/></svg></a>
+      </nav>
+    </article>
+  </template>
 
   <script src="assets/gsap.min.js"></script>
   <script type="module" src="app.js"></script>

@@ -12,6 +12,11 @@
   font-style:normal;font-weight:400;font-display:swap;
   unicode-range:U+2014,U+2018-201D,U+3000-303F,U+3400-9FFF,U+FF00-FFEF
 }
+/* Handwritten label for the single pin. Only the four glyphs used in Info. */
+@font-face{
+  font-family:Caveat;src:url('../assets/type/caveat.woff') format('woff');
+  font-style:normal;font-weight:400;font-display:swap
+}
 :root{
   color-scheme:light;
   --type:Newsreader,Georgia,"Times New Roman",serif;

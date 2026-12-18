@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from '../assets/three.module.js';
-import {homePose} from '../scene-layout.js';
+import {homePose,posePaper} from '../scene-layout.js';
 import {fitStudioCamera} from '../camera-rig.js';
 import {createModels} from '../models.js';
 const src=fs.readFileSync('app.js','utf8');
@@ -14,6 +14,7 @@ const run=new Function('T','models','home','camera','innerWidth','innerHeight','
  const performance={now:()=>now}, document={querySelector:s=>({getBoundingClientRect:()=>slot(Number(s.match(/[012]/)[0]))}),documentElement:{dataset:{}},body:{classList:{add(){},remove(){}},style:{setProperty(){}}}};
  const floorReflection=null,runtime=null,FRAME_ACTIVE=4,FRAME_RENDER=1,FRAME_REFLECTION=2;
  const syncContactShadows=()=>{},markStaticShadowsDirty=()=>{}, smooth=t=>t*t*(3-2*t);
+ ${posePaper.toString()}
  ${snippet}
  const blocks=models[1].children[0].children;
  const pose=block=>[block.position.y,block.rotation.x,block.rotation.z,...(block.userData.glint?.toArray()??[])];
@@ -44,6 +45,11 @@ const run=new Function('T','models','home','camera','innerWidth','innerHeight','
    });
    now+=340;updateTransition();
    assert.equal(transition,null);
+   const [back,front]=models[2].children[0].children;
+   assert(Math.abs(front.position.x-(state==='home'?.31:.09))<1e-6);
+   assert(Math.abs(front.position.z-(state==='home'?.29:.09))<1e-6);
+   assert.equal(back.position.x,-front.position.x);
+   assert.equal(back.position.z,-front.position.z);
    models.forEach((root,i)=>{
     if(state==='home'){
       assert(root.position.distanceTo(new T.Vector3(home[i].x,0,home[i].z))<.00001);

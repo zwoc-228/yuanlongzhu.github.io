@@ -5,8 +5,8 @@ import { createInkModels } from './ink.js';
 import { createStudioEnvironment } from './studio-environment.js';
 import { createContactShadows } from './contact-shadows.js';
 import { createModels } from './models.js';
-import { HOME_TRANSFORMS, homePose } from './scene-layout.js';
-import {resolveRoute, indexPath, projectPath} from './content-data.js';
+import { HOME_TRANSFORMS, homePose, posePaper } from './scene-layout.js';
+import {INFO, resolveRoute, indexPath, projectPath} from './content-data.js';
 import {rememberView, activateEntry, pushView, renderView} from './ui-view.js';
 import {bindArchive,bindProfile} from './controls.js';
 import {changePage} from './ui-motion.js';
@@ -131,10 +131,7 @@ function articulate(root,index,amount){
    }
    p.needsUpdate=n.needsUpdate=true;
  }else if(index===2){
-   const sheet=model.children[1];
-   sheet.rotation.y=.042+amount*.16;
-   sheet.position.x=.09+amount*.17;
-   sheet.position.z=.09-amount*.10;
+   posePaper(model,amount,dockAmount);
  }
 }
 function updateLift(dt){
@@ -224,6 +221,7 @@ function poseDock(amount,targets){
    root.userData.planScale=t.scale;
    root.scale.setScalar(T.MathUtils.lerp(t.size,t.scale*(root.userData.zoom??1),shrink));
    root.children[0].rotation.set(0,0,0);
+   if(i===2)posePaper(root.children[0],root.userData.open,amount);
  });
 }
 function settleBlocks(initial,weight=0){
@@ -335,8 +333,10 @@ function updateHomeComposition(){
  home=models.map((root,i)=>homePose(i,innerWidth,innerHeight));
  homeHeaderBoxes=models.map((root,i)=>{
   const saved={p:root.position.clone(),s:root.scale.clone(),q:root.quaternion.clone()};
+  if(i===2)posePaper(root.children[0]);
   const h=home[i];root.position.set(h.x,0,h.z);root.scale.setScalar(h.s);root.rotation.set(0,h.r,0);root.updateMatrixWorld(true);
   const box=i===1?restingBlocks(root.children[0]):new T.Box3().setFromObject(root.children[0]);
+  if(i===2)posePaper(root.children[0],root.userData.open,dockAmount);
   if(state!=='home'||transition){root.position.copy(saved.p);root.scale.copy(saved.s);root.quaternion.copy(saved.q);root.updateMatrixWorld(true);}
   return box;
  });
@@ -422,7 +422,11 @@ function bindUI(){
     readHash({back:true});
   }
   const scroll=(panel,top,instant=false)=>panel.scrollTo({top,behavior:reduced||instant?'instant':'smooth'});
-  $('#dock-back').onclick=exitCase;
+  function returnToOrigin(){
+    if(current.record)return exitCase();
+    if(state!=='home')history.state?.origin?goBack():navigate('home');
+  }
+  $('#dock-back').onclick=returnToOrigin;
   $('#dock-top').onclick=()=>scroll($('#detail-card'),0);
   $('#dock-home').onclick=()=>navigate('home');
   $('#dock-work').onclick=()=>navigate('index',3);
@@ -446,21 +450,24 @@ function bindUI(){
       navigate('index',i);
     };
   });
-  const info=$('#info');
-  bindProfile(info,document.querySelectorAll('[data-dialog]'),motion);
+  const pins=document.querySelectorAll('[data-profile]');
+  bindProfile(pins,()=>{
+    if(selected===INFO)return scroll($('#category'),0);
+    navigate('index',INFO);
+  });
   function liftPin(value){
     if(pinOver===value)return;
     pinOver=value;
     runtime?.request(FRAME_ACTIVE);
   }
-  for(const pin of document.querySelectorAll('[data-dialog]')){
+  for(const pin of pins){
     pin.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')liftPin(true)});
     pin.addEventListener('focus',()=>{if(pin.matches(':focus-visible'))liftPin(true)});
     for(const name of ['pointerleave','pointercancel','blur'])pin.addEventListener(name,()=>liftPin(false));
   }
   window.addEventListener('blur',()=>{liftPin(false);point(-1)});
   window.addEventListener('keydown',e=>{
-    if(e.defaultPrevented||info.open||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+    if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
     if(state==='index'&&['PageDown','PageUp','Home','End','ArrowUp','ArrowDown'].includes(e.key)){
       const panel=$(current.record?'#detail-card':'#category');
       const step=Math.max(64,panel.clientHeight-180),y=panel.scrollTop;
@@ -469,9 +476,7 @@ function bindUI(){
       scroll(panel,top,e.repeat);
       return;
     }
-    if(e.key!=='Escape')return;
-    if(current.record)return exitCase();
-    if(state!=='home')history.state?.origin?goBack():navigate('home');
+    if(e.key==='Escape')returnToOrigin();
   });
   window.addEventListener('popstate',()=>{
     pending=false;

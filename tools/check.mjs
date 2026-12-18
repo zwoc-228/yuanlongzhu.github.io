@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import * as T from '../assets/three.module.js';
 import {createModels} from '../models.js';
 import {createStudioBackdrop} from '../studio-backdrop.js';
-import {HOME_TRANSFORMS,homePose} from '../scene-layout.js';
+import {HOME_TRANSFORMS,homePose,posePaper} from '../scene-layout.js';
 import {fitStudioCamera} from '../camera-rig.js';
 import {headerMetrics} from '../liquid-header.js';
 const models=createModels();
@@ -66,6 +66,8 @@ console.log('PASS: studio models, finite buffers, sweep continuity, shared heade
 const source=fs.readFileSync('app.js','utf8');
 const lift=source.slice(source.indexOf('function articulate('),source.indexOf('function pickModel('));
 const advance=new Function('T','models','reduced','hoveredModel','partIndex=1',`
+ const dockAmount=0;
+ ${posePaper.toString()}
  const hoveredBlock=hoveredModel===1?models[1].children[0].children[partIndex]:null;
  const aimX=.8,aimY=-.6;
  const FRAME_RENDER=1,FRAME_REFLECTION=2,FRAME_ACTIVE=4;
@@ -102,9 +104,7 @@ const contacts=createContactShadows(roots);
 const paper=roots[2].children[0],sheet=paper.children[1];
 const steel=roots[1].children[0].getObjectByName('Steel'),baseY=steel.position.y;
 for(const t of [0,.5,1,.25,0]){
- sheet.rotation.y=.042+t*.16;
- sheet.position.x=.09+t*.17;
- sheet.position.z=.09-t*.10;
+ posePaper(paper,t);
  steel.position.y=baseY+t*.165;
  contacts.update();
  paper.children.forEach((part,j)=>{
@@ -127,10 +127,11 @@ contacts.dispose();
 const {createInkModels}=await import('../ink.js');
 const ink=createInkModels();
 const flat=ink.groups.map(m=>new T.Group().add(m));
+posePaper(ink.groups[2]);
 for(const selected of [0,1,2,-1]){
  assert(advance(T,flat,false,selected));
  assert.equal(ink.groups[0].userData.hinge.rotation.z,selected===0?.205:0);
- assert.equal(ink.groups[2].children[1].position.x,.09+(selected===2?.17:0));
+ assert(Math.abs(ink.groups[2].children[1].position.x-.31-(selected===2?.17:0))<1e-6);
  assert.equal(ink.groups[1].getObjectByName('Steel').position.y,.002+.955/2+(selected===1?.19:0));
 }
 console.log('PASS: shadow continuity in both directions and all three ink interactions.');
@@ -236,6 +237,8 @@ function checkBoundary(mesh,camera){
 // Run the same canvas hit test and physics used by the browser, including
 // the contact shadow of each inclined base and the gap between columns.
 const makePointer=new Function('T','models','camera','innerWidth','innerHeight',`
+ const dockAmount=0;
+ ${posePaper.toString()}
  let hoveredModel=-1,state='home',renderer=null,runtime=null,reduced=false;
  const raycaster=new T.Raycaster(),pointer=new T.Vector2(),hitPoint=new T.Vector3();
  const FRAME_ACTIVE=4,FRAME_RENDER=1,FRAME_REFLECTION=2;
@@ -308,6 +311,7 @@ assert(advance(T,combined,false,-1));
 assert.deepEqual(acrylic.userData.glint.toArray(),[0,0]);
 console.log('PASS: shaded contours share model geometry and contact shadows.');
 const original=createModels();
+posePaper(original[2]);
 for(const i of [0,2]){
  const current=mixed.groups[i];
  assert.equal(current.children.length,original[i].children.length);

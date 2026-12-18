@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {ORDER,PORTFOLIO_ASSETS,names,indexPath,projectPath,resolveRoute,recordsFor,nextRecord} from '../content-data.js';
+import {INFO,ORDER,PORTFOLIO_ASSETS,names,indexPath,projectPath,resolveRoute,recordsFor,nextRecord} from '../content-data.js';
 assert.deepEqual(ORDER.map(r=>r.id),['information-relays','resource-paradox','reimagine-everydayness','static-travel','reproduce-tradition','the-fusion','spectacle']);
 assert.deepEqual(ORDER.map(r=>r.pages.length),[9,10,9,6,7,7,5]);
 const keys=[...Array.from({length:28},(_,i)=>'F'+(i+2)),...Array.from({length:25},(_,i)=>'2'+(i+3))];
@@ -106,7 +106,21 @@ console.log('PASS: 53 Design pages, all text blocks and 81 ordered figure groups
  const html=fs.readFileSync('index.html','utf8');
  const style=fs.readFileSync('styles/tokens.css','utf8');
  assert.doesNotMatch(html,/UW profile|student-profiles/);
- assert.match(html,/class="degrees">\s*<p>PhD Student,[^<]*Washington<\/p>\s*<p>M\.S\.[^<]+<\/p>\s*<p>B\.Arch\./);
+ assert.doesNotMatch(html,/<dialog|aria-haspopup="dialog"/);
+ assert.match(html,/<template id="profile-page">[\s\S]*<p>PhD Student,[^<]+Washington<\/p>/);
+ assert.match(html,/class="degrees">\s*<p>M\.S\.[^<]+<\/p>\s*<p>B\.Arch\./);
+ assert.equal((html.match(/data-profile href="#info"/g)||[]).length,2);
+ assert.deepEqual(resolveRoute('#info'),{state:'index',selected:INFO,path:'#info'});
+ assert.equal(indexPath(INFO),'#info');
+ assert.deepEqual(recordsFor(INFO),[]);
+ assert(!recordsFor(3).some(item=>item.selected===INFO));
+ for(const name of ['CV','Resume']){
+   const file='documents/Yuanlong-Zhu-'+name+'.pdf';
+   assert(html.includes('href="'+file+'"'));
+   assert.equal(fs.readFileSync(file).toString('ascii',0,5),'%PDF-');
+ }
+ assert(style.includes('caveat.woff'));
+ assert.equal(fs.readFileSync('assets/type/caveat.woff').toString('ascii',0,4),'wOFF');
  assert.match(html,/linkedin\.com\/in\/yuanlongzhu/);
  for(const id of ['back','home','top','work','next'])
    assert.match(html,new RegExp('id="dock-'+id+'" aria-label="[^"]+"[^>]*><svg '));
@@ -140,7 +154,16 @@ rememberView();
 pushView({caseId:'b'},'#design/b');
 restoreView();
 assert.equal(panel.scrollTop,0);
-for(const [target,y] of [[first,1250],[listing,342],[first,1250]]){
+panel.scrollTop=678;
+const second=history.state;
+rememberView();
+pushView({origin:'index'},indexPath(INFO));
+const profile=history.state;
+detail=false;
+restoreView();
+assert.equal(panel.scrollTop,0);
+panel.scrollTop=93;
+for(const [target,y] of [[second,678],[profile,93],[first,1250],[listing,342],[first,1250]]){
  history.state=target;
  rememberView();
  activateEntry();

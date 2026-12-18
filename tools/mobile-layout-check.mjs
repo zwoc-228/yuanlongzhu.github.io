@@ -5,10 +5,10 @@ globalThis.document={createElement:()=>({getContext:()=>({
 import assert from 'node:assert/strict';
 import * as T from '../assets/three.module.js';
 import {createModels} from '../models.js';
-import {HOME_TRANSFORMS,homePose} from '../scene-layout.js';
+import {HOME_TRANSFORMS,homePose,posePaper} from '../scene-layout.js';
 import {fitStudioCamera} from '../camera-rig.js';
-for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[760,1024],[820,1180],[568,320],[844,390],[768,768],[1024,768],[1363,936],[1440,900],[2048,985],[2560,1232],[3440,1040]]){
- const boxes=createModels().map((m,i)=>{const f=HOME_TRANSFORMS[i],pose=homePose(i,w,h),root=new T.Group();m.scale.set(f[2],f[3],f[5]);root.add(m);root.position.set(pose.x,0,pose.z);root.rotation.y=pose.r;root.scale.setScalar(pose.s);return new T.Box3().setFromObject(root);});
+for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[500,1233],[760,1024],[820,1180],[568,320],[844,390],[768,768],[1024,768],[1363,936],[1440,900],[2048,985],[2560,1232],[3440,1040]]){
+ const boxes=createModels().map((m,i)=>{const f=HOME_TRANSFORMS[i],pose=homePose(i,w,h),root=new T.Group();if(i===2)posePaper(m);m.scale.set(f[2],f[3],f[5]);root.add(m);root.position.set(pose.x,0,pose.z);root.rotation.y=pose.r;root.scale.setScalar(pose.s);return new T.Box3().setFromObject(root);});
  const portrait=w<h;
  if(portrait)for(const b of boxes)assert(b.min.z>-3.8,'Model intersects cyclorama bend');
  const c=new T.PerspectiveCamera();fitStudioCamera(c,w,h,boxes);
