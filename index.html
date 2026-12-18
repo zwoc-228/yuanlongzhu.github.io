@@ -10,6 +10,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23d4d5d4'/%3E%3Ctext x='7' y='24' font-family='serif' font-size='24'%3EY%3C/text%3E%3C/svg%3E">
   <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#ffffff}html[data-boot="loading"] body::before{content:"";position:fixed;inset:0;z-index:9999;background:#ffffff}</style>
   <link rel="preload" href="assets/type/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/type/song-sc.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="home">
@@ -17,7 +18,7 @@
   <div id="failure" hidden role="status">Interactive 3D could not load on this device. You can still explore the categories below.</div>
 
   <header class="site-header">
-    <button id="archive">Work</button>
+    <button id="archive" aria-label="Work"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Work</span></button>
   </header>
   <nav class="model-dock" aria-label="Portfolio navigation">
 
@@ -27,8 +28,11 @@
     <button id="dock-info" data-dialog="about" aria-haspopup="dialog"><span>Info</span></button>
   </nav>
   <nav class="page-actions" aria-label="Page controls">
-    <button class="reading" id="dock-back" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button><button id="dock-home">Home</button><button class="reading" id="dock-top" aria-label="Back to top" title="Back to top"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
-    <button id="dock-work">Work</button><button class="reading" id="dock-next" aria-label="Next project" title="Next project"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+    <button class="reading" id="dock-back" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+    <button id="dock-home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg></button>
+    <button class="reading" id="dock-top" aria-label="Back to top" title="Back to top"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+    <button id="dock-work" aria-label="Work" title="Work"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <button class="reading" id="dock-next" aria-label="Next project" title="Next project"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
   </nav>
 
   <main>
@@ -55,26 +59,19 @@
   </main>
 
   <dialog id="info" aria-labelledby="info-title">
-    <button class="close" aria-label="Close">×</button>
+    <button class="close" aria-label="Close"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <div id="info-body">
-      <header>
-        <h2 id="info-title">Yuanlong Zhu</h2>
-        <p>PhD Student, Built Environment<br>University of Washington</p>
-      </header>
+      <h2 id="info-title">Yuanlong Zhu</h2>
       <div class="profile-text">
         <p>My preliminary research focuses on the history of modern architecture in China, particularly the relationships among architecture, media, and ideologies in the early twentieth century. I am especially interested in how nationalism interacted with foreign architectural forms and practices.</p>
         <p>I am also interested in studying architectural communities and the career paths of architects, the historical transformation of architectural institutions from a sociological perspective, and the relationship between the development of social housing and public policy.</p>
       </div>
-      <footer>
-        <div class="profile-links">
-          <a href="https://be.uw.edu/academics/phd/student-profiles/#zhu" target="_blank" rel="noopener">UW profile</a>
-          <a href="https://linkedin.com/in/yuanlongzhu" target="_blank" rel="noopener">LinkedIn</a>
-        </div>
-        <div class="degrees">
-          <p>M.S. Advanced Architectural Design, Columbia University (2024)</p>
-          <p>B.Arch., Huazhong University of Science and Technology, China (2023)</p>
-        </div>
-      </footer>
+      <div class="degrees">
+        <p>PhD Student, Built Environment, University of Washington</p>
+        <p>M.S. Advanced Architectural Design, Columbia University (2024)</p>
+        <p>B.Arch., Huazhong University of Science and Technology, China (2023)</p>
+      </div>
+      <a class="profile-link" href="https://linkedin.com/in/yuanlongzhu" target="_blank" rel="noopener noreferrer">LinkedIn<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
     </div>
   </dialog>
 

@@ -7,13 +7,20 @@ import { createContactShadows } from './contact-shadows.js';
 import { createModels } from './models.js';
 import { HOME_TRANSFORMS, homePose } from './scene-layout.js';
 import {resolveRoute, indexPath, projectPath} from './content-data.js';
-import {rememberView, activateEntry, pushView, renderView, showInfo} from './ui-view.js';
+import {rememberView, activateEntry, pushView, renderView} from './ui-view.js';
+import {bindArchive,bindProfile} from './controls.js';
 import {changePage} from './ui-motion.js';
 import { createDeskPin } from './desk-pin.js';
 import { createFrameRuntime, FRAME_ACTIVE, FRAME_RENDER, FRAME_REFLECTION } from './frame-runtime.js';
 
 const $ = (s) => document.querySelector(s);
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+let reduced=motion.matches;
+motion.addEventListener('change',()=>{
+  reduced=motion.matches;
+  if(reduced&&transition)transition.duration=0;
+  runtime?.request(FRAME_ACTIVE);
+});
 const lowPower = navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4;
 const smooth = x => x*x*(3-2*x);
 
@@ -44,10 +51,9 @@ function drawFrame() {
   const activeCamera=moving?planCamera:camera;
   if(ink)ink.update(dockAmount,renderer.getPixelRatio(),innerWidth,innerHeight,activeCamera);
   if(contactShadows)syncContactShadows();
-  deskPin?.pose(dockAmount,pinLift);
+  deskPin?.pose(dockAmount,pinLift,activeCamera);
   renderer.setRenderTarget(null);
   renderer.render(scene,activeCamera);
-  if (!moving) syncHomeLabelsToObjects();
 }
 
 function getProjectedScreenBox(box) {
@@ -301,7 +307,7 @@ function updateScene(dt, now) {
     }
   }
 
-  const aim=pinOver&&!transition&&!reduced?1:0;
+  const aim=pinOver&&state==='home'&&!transition&&!reduced?1:0;
   if(pinLift!==aim){
     pinLift=aim+(pinLift-aim)*Math.exp(-dt*16);
     if(Math.abs(pinLift-aim)<.002)pinLift=aim;
@@ -346,7 +352,10 @@ function layout(request = true) {
 
   fitStudioCamera(camera, w, h, homeHeaderBoxes);
   deskPin.layout(camera,getProjectedScreenBox(homeHeaderBoxes[2]),w,h);
-  if(transition) startTransition();
+  if(transition){
+    // Keep the same clock while reprojecting during a resize.
+    transition.targets=getTargets();
+  }
   else if(state!=='home')settleModels();
   syncHomeLabelsToObjects();
 
@@ -372,6 +381,8 @@ function readHash({initial=false,back=false}={}){
   state=route.state;
   selected=route.selected;
   if(state==='home')dockHover=-1;
+  $('.model-dock').inert=$('.page-actions').inert=state==='home';
+  $('.site-header').inert=state!=='home';
 
   changePage(previous,route,back,()=>renderView(route,openCase,{initial,keyboardNav,previous}));
   if(travel){
@@ -414,7 +425,8 @@ function bindUI(){
   $('#dock-back').onclick=exitCase;
   $('#dock-top').onclick=()=>scroll($('#detail-card'),0);
   $('#dock-home').onclick=()=>navigate('home');
-  $('#dock-work').onclick=$('#archive').onclick=()=>navigate('index',3);
+  $('#dock-work').onclick=()=>navigate('index',3);
+  bindArchive($('#archive'),$('#dock-work').onclick);
   document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>navigate('index', +b.dataset.category));
   function point(i){
     if(dockHover===i)return;
@@ -435,22 +447,17 @@ function bindUI(){
     };
   });
   const info=$('#info');
-  for(const button of document.querySelectorAll('[data-dialog]')){
-    const set=value=>{
-      pinOver=value;
-      runtime?.request(FRAME_ACTIVE);
-    };
-    button.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')set(true)});
-    button.addEventListener('pointerleave',()=>set(false));
-    button.addEventListener('blur',()=>set(false));
+  bindProfile(info,document.querySelectorAll('[data-dialog]'),motion);
+  const pin=$('#desk-info');
+  function liftPin(value){
+    if(pinOver===value)return;
+    pinOver=value;
+    runtime?.request(FRAME_ACTIVE);
   }
-  $('.close').onclick=()=>info.close();
-  info.addEventListener('click',e=>{
-    if(e.target!==info)return;
-    const r=info.getBoundingClientRect();
-    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)info.close();
-  });
-  document.querySelectorAll('[data-dialog]').forEach(b=>b.onclick=()=>showInfo());
+  pin.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')liftPin(true)});
+  pin.addEventListener('focus',()=>{if(pin.matches(':focus-visible'))liftPin(true)});
+  for(const name of ['pointerleave','pointercancel','blur'])pin.addEventListener(name,()=>liftPin(false));
+  window.addEventListener('blur',()=>{liftPin(false);point(-1)});
   window.addEventListener('keydown',e=>{
     if(e.defaultPrevented||info.open||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
     if(state==='index'&&['PageDown','PageUp','Home','End','ArrowUp','ArrowDown'].includes(e.key)){
@@ -469,7 +476,6 @@ function bindUI(){
     pending=false;
     rememberView();
     const back=activateEntry();
-    if(info.open)info.close();
     readHash({back});
   });
 }

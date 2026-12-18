@@ -3,6 +3,8 @@ import {names,indexPath,projectPath,recordsFor,nextRecord} from './content-data.
 
 const $=selector=>document.querySelector(selector);
 
+const folio=record=>String(record.index+1).padStart(2,'0');
+
 function year(page){
   return page.copy.find(c=>c[0]==='m')?.[1].match(/\b\d{4}\b/g)?.join('–');
 }
@@ -60,6 +62,7 @@ export function renderIndex(selected,onOpen){
       link.setAttribute('aria-label',record.title);
       if(row){
         link.lang=record.lang;
+        if(!all)link.dataset.folio=folio(record);
         link.append(element('span','row-title',record.title));
       }else{
         const first=record.pages[0];
@@ -214,8 +217,10 @@ export function renderSpread(page,index,title){
   return section;
 }
 export function renderManuscript(record){
-  const text=element('section','manuscript',element('h1','',record.title),
-    ...record.paragraphs.map(paragraph=>element('p','',paragraph)));
+  const title=element('h1','',record.title);
+  title.dataset.folio=folio(record);
+  const body=element('div','manuscript-body',...record.paragraphs.map(paragraph=>element('p','',paragraph)));
+  const text=element('section','manuscript',title,body);
   text.lang=record.lang;
   return text;
 }
@@ -288,11 +293,6 @@ export function renderView(route,onOpen,{initial,keyboardNav,previous}){
   }
 }
 
-export function showInfo(){
-  const dialog=$('#info');
-  dialog.showModal();
-  dialog.scrollTop=0;
-}
 
 // Every history entry owns its offset, including repeated visits to the same item.
 let entry=null,serial=0,position=0;

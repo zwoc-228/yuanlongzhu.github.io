@@ -22,7 +22,8 @@ function cover(panel,record){
   const frame=img.closest('.frame');
   const element=frame||img;
   const box=element.getBoundingClientRect();
-  if(box.bottom<=0||box.top>=innerHeight||!box.width||!box.height)return null;
+  const edge=parseFloat(getComputedStyle(panel).paddingTop)||0;
+  if(box.bottom<=edge||box.top>=innerHeight-72||!box.width||!box.height)return null;
   const [x,y]=getComputedStyle(img).objectPosition.split(' ').map(n=>parseFloat(n)/100);
   // Resolve object-fit inside the actual image first, then clip to its frame.
   // This also handles portrait windows cut from a wider original scan.
@@ -47,7 +48,7 @@ function heading(panel,record){
   if(!el)return null;
   const box=el.getBoundingClientRect();
   const css=getComputedStyle(el);
-  if(box.top<parseFloat(getComputedStyle(panel).paddingTop)-1||box.bottom>innerHeight-84)return null;
+  if(!box.width||!box.height||box.top<parseFloat(getComputedStyle(panel).paddingTop)-1||box.bottom>innerHeight-76)return null;
   return {el,x:box.left+box.width/2,y:box.top+box.height/2,size:parseFloat(css.fontSize)};
 }
 function cancel(){stopMotion?.()}
@@ -63,6 +64,7 @@ export function changePage(previous,next,back,commit){
   const old=document.querySelector(previous.record?'#detail-card':'#category');
   const target=document.querySelector(next.record?'#detail-card':'#category');
   const shared=!!previous.record!==!!next.record ? previous.record||next.record : null;
+  // Never animate a cover from an unrelated page or underneath the toolbar.
   const source=cover(old,shared||previous.record);
   const startTitle=heading(old,shared);
   const sheet=document.createElement('div');
@@ -98,7 +100,7 @@ export function changePage(previous,next,back,commit){
   const events=new AbortController();
   const finish=()=>{
     events.abort();
-    for(const a of animations)a.cancel();
+    for(const a of animations){a.onfinish=a.oncancel=null;a.cancel()}
     flight?.remove();
     sheet.remove();
     if(dest)dest.element.style.visibility='';
@@ -106,7 +108,7 @@ export function changePage(previous,next,back,commit){
     stopMotion=null;
   };
   stopMotion=finish;
-  for(const event of ['wheel','touchstart','pointerdown','keydown','resize']){
+  for(const event of ['wheel','touchmove','keydown','resize','pagehide']){
     window.addEventListener(event,cancel,{capture:true,passive:true,signal:events.signal});
   }
   // The cover carries the eye through the change. Move only the printed matter
@@ -116,7 +118,7 @@ export function changePage(previous,next,back,commit){
   const sign=axis==='Y'?direction:Math.sign(next.selected-previous.selected)||direction;
   const shift=value=>'translate'+axis+'('+(value*sign)+'px)';
   // Use the same boundary for both text layers. Only the image spans this point.
-  const duration=dest?155:120;
+  const duration=dest?145:110;
   animate(sheet,[{opacity:1},{opacity:0}],duration,0,'cubic-bezier(.4,0,.68,1)');
   animate(retired,[{transform:'none'},{transform:shift(-6)}],duration,0,'ease-in');
   let last=animate(enter,[{opacity:0,translate:axis==='Y'?'0 '+sign*8+'px':sign*8+'px 0'},
@@ -128,7 +130,7 @@ export function changePage(previous,next,back,commit){
     flight.lang=shared.lang;
     flight.textContent=shared.title;
     flight.setAttribute('aria-hidden','true');
-    Object.assign(flight.style,{left:'0',top:'0',fontSize:size+'px',letterSpacing:'.055em',paddingLeft:'.055em',lineHeight:'1.36'});
+    Object.assign(flight.style,{left:'0',top:'0',fontSize:size+'px',letterSpacing:'.055em',lineHeight:'1.36'});
     startTitle.el.style.visibility=endTitle.el.style.visibility='hidden';
     main.append(flight);
     const frames=[startTitle,endTitle].map(p=>({
@@ -155,5 +157,6 @@ export function changePage(previous,next,back,commit){
       last=animate(flight,[{...start,opacity:1},end],315,100,'cubic-bezier(.38,.05,.18,1)');
     }
   }
-  last.onfinish=()=>{if(stopMotion===finish)finish()};
+  // An interrupted transition must restore both the real title and the cover.
+  last.onfinish=last.oncancel=()=>{if(stopMotion===finish)finish()};
 }

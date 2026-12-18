@@ -58,7 +58,10 @@ console.log('PASS: 53 Design pages, all text blocks and 81 ordered figure groups
  for(const [i,record] of texts.entries()){
    const content=renderManuscript(record);
    assert.equal(content.lang,'zh-Hans');
-   assert.deepEqual(content.children.map(n=>n.children[0]),[record.title,...record.paragraphs]);
+   const [heading,body]=content.children;
+   assert.equal(heading.dataset.folio,String(i+1).padStart(2,'0'));
+   assert.deepEqual(heading.children,[record.title]);
+   assert.deepEqual(body.children.map(n=>n.children[0]),record.paragraphs);
    assert.deepEqual([record.paragraphs.length,record.paragraphs.join('').length],counts[i]);
    assert.equal(nextRecord(record),texts[(i+1)%texts.length]);
  }
@@ -102,14 +105,18 @@ console.log('PASS: 53 Design pages, all text blocks and 81 ordered figure groups
 {
  const html=fs.readFileSync('index.html','utf8');
  const style=fs.readFileSync('styles/tokens.css','utf8');
- assert.match(html,/be\.uw\.edu\/academics\/phd\/student-profiles\/#zhu/);
+ assert.doesNotMatch(html,/UW profile|student-profiles/);
+ assert.match(html,/class="degrees">\s*<p>PhD Student,[^<]*Washington<\/p>\s*<p>M\.S\.[^<]+<\/p>\s*<p>B\.Arch\./);
+ assert.match(html,/linkedin\.com\/in\/yuanlongzhu/);
+ for(const id of ['back','home','top','work','next'])
+   assert.match(html,new RegExp('id="dock-'+id+'" aria-label="[^"]+"[^>]*><svg '));
  assert.match(html,/University of Washington/);
  assert.doesNotMatch(style,/sans-serif/);
  for(const name of ['newsreader','newsreader-italic','song-sc']){
    assert(style.includes(name+'.woff2'));
    assert.equal(fs.readFileSync('assets/type/'+name+'.woff2').toString('ascii',0,4),'wOF2');
  }
- console.log('PASS: local serif fonts and official university profile link.');
+ console.log('PASS: local serif fonts, profile, credentials and accessible icon buttons.');
 }
 
 // Simulate list -> project -> next project, back twice, forward once.

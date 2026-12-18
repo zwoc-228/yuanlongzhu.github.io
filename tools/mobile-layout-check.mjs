@@ -20,13 +20,32 @@ for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[760,1024],[844,390]
  pin.layout(c,{maxX:paper.right,minY:paper.top,height:paper.bottom-paper.top},w,h);
  pin.pose(0,0);
  assert(Math.abs(scene.children[0].position.y)<1e-9);
+ const assembly=scene.children[0],body=assembly.children[0],mark=body.getObjectByName('Pin cutout');
+ const edge=body.getObjectByName('Contour');
+ assert(edge.geometry.drawRange.count>0,'No pin contour');
+ assert(!mark.visible);
+ const angle=()=>{
+   assembly.updateMatrixWorld(true);
+   const a=new T.Vector3().applyMatrix4(body.matrixWorld).project(c);
+   const b=new T.Vector3(0,1,0).applyMatrix4(body.matrixWorld).project(c);
+   return Math.atan2((b.x-a.x)*w,(b.y-a.y)*h);
+ };
+ assert(Math.abs(angle()-.23)<1e-6,'Projected pin angle changed '+w+' '+angle());
+ pin.pose(0,1);
+ assert(angle()<.23,'Pin tilt did not respond to hover');
+ assert(edge.geometry.drawRange.count>0);
  const x=parseFloat(anchor.style.left),y=parseFloat(anchor.style.top);
  assert(x>paper.right&&x+parseFloat(anchor.style.width)/2<=w&&y>0&&y<h-65,'Pin fit '+w+' '+x+' paper '+paper.right);
  for(const t of [0,.1,.5,.9,1]){
   pin.pose(t,0);
   const root=scene.children[0];
   assert(root.scale.x>0&&Number.isFinite(root.position.length()));
+  if(t===1){
+   assert(!body.children[0].visible&&mark.visible&&mark.material.opacity===1);
+   assert(mark.geometry.type==='ShapeGeometry');
+   assert(!assembly.children[1].visible&&!assembly.children[2].visible,'Dock retains shadows or strokes');
+  }
  }
  console.log(w,h,JSON.stringify(screen.map(b=>({top:Math.round(b.top),bottom:Math.round(b.bottom)}))));
 }
-console.log('PASS: mobile models vertically ordered and separated for labels.');
+console.log('PASS: desktop and mobile pin contours, inclination, tap area and flat navigation mark.');

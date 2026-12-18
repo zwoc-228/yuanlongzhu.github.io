@@ -56,6 +56,8 @@ function silhouette(mesh,material,occluded){
  const count=vertices.length;
  const edgeIndex=new Map(),edges=[];
  for(let k=0;k<ids.length;k++){
+   const base=k-k%3;
+   if(ids[base]===ids[base+1]||ids[base+1]===ids[base+2]||ids[base]===ids[base+2])continue;
    const a=ids[k],b=ids[k%3===2?k-2:k+1];
    const key=Math.min(a,b)*count+Math.max(a,b);
    const neighbor=edgeIndex.get(key);
@@ -128,7 +130,7 @@ function silhouette(mesh,material,occluded){
 
 export function attachDrawing(mesh,view,draw,outline,lower=false){
  const book=mesh.name==='Cover',sheet=mesh.name==='Sheet';
- const mass=!sheet&&!book&&mesh.name!=='Pages';
+ const mass=!sheet&&!book&&mesh.name!=='Pages'&&mesh.name!=='Pushpin';
  const paths=book?binding(mesh.geometry):mass?fillets(mesh.geometry):[];
  const position=[],previous=[],next=[],signs=[],across=[],distance=[],index=[];
  for(const {faces,points} of paths){
