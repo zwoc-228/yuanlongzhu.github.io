@@ -184,3 +184,5 @@ body,.colophon,.times time,#appearance{transition:color var(--tone-speed) var(--
 .page-actions.compact button:not(#unfold){position:absolute}
 .page-actions.compact #unfold:focus-visible{outline-offset:-5px}
 @media(max-height:500px) and (min-width:501px){.page-actions{--bar-height:42px}}
+body.home{background:#fff;transition:none}
+.home #appearance{display:none}

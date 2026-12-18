@@ -8,19 +8,25 @@ export function clock(now,timeZone){
 export function bindFooter(){
   const root=document.documentElement,button=document.getElementById('appearance');
   const meta=document.querySelector('meta[name="theme-color"]');
-  function renderMode(dark){
+  let internal=false,preference=false;
+  try{preference=localStorage.getItem('portfolio.mode')==='dark'}catch{}
+  function renderMode(){
+    const dark=internal&&preference;
+    button.hidden=!internal;
     root.dataset.mode=dark?'dark':'light';
     meta.content=dark?'#191b1c':'#ffffff';
     button.setAttribute('aria-pressed',String(dark));
     button.title=dark?'Switch to light mode':'Switch to dark mode';
   }
-  renderMode(root.dataset.mode==='dark');
+  renderMode();
   button.onclick=()=>{
-    renderMode(root.dataset.mode!=='dark');
+    if(!internal)return;
+    preference=!preference;
+    renderMode();
     try{localStorage.setItem('portfolio.mode',root.dataset.mode)}catch{}
   };
   window.addEventListener('storage',e=>{
-    if(e.key==='portfolio.mode')renderMode(e.newValue==='dark');
+    if(e.key==='portfolio.mode'){preference=e.newValue==='dark';renderMode()}
   });
   let timer;
   function tick(){
@@ -44,4 +50,8 @@ export function bindFooter(){
   window.addEventListener('pageshow',tick);
   window.addEventListener('pagehide',()=>clearTimeout(timer));
   tick();
+  return route=>{
+    internal=route.state!=='home';
+    renderMode();
+  };
 }

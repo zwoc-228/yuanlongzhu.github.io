@@ -376,7 +376,7 @@ function settleModels(){
   poseDock(state==='home'?0:1,getTargets());
   settleBlocks();
 }
-let current=null,measureProgress;
+let current=null,measureProgress,setAppearance;
 function readingPlace(panel){
   const paragraphs=[...panel.querySelectorAll('.manuscript-body p')];
   const line=panel.getBoundingClientRect().top+panel.clientHeight*.36;
@@ -417,6 +417,7 @@ function readHash({initial=false,back=false,languageChange=false}={}){
   $('.model-dock').inert=$('.page-actions').inert=state==='home';
   $('.site-header').inert=state!=='home';
 
+  setAppearance?.(route);
   changePage(languageChange?null:previous,route,back,()=>renderView(route,openCase,{initial,keyboardNav,previous}));
   measureProgress?.(route);
   if(travel){
@@ -440,7 +441,7 @@ function openCase(record){
 }
 function bindUI(){
   history.scrollRestoration='manual';
-  bindFooter();
+  setAppearance=bindFooter();
   setupViewer();
   measureProgress=bindProgress();
   $('#project-plates').addEventListener('click',e=>{
