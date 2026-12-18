@@ -104,7 +104,7 @@ function faceMaterial(color,w,h,d,r,kind,detail){
 
 // Preserve physical lighting and add construction lines in display space.
 // The line opacity is independent of exposure and the underlying material.
-function renderedPart(group,name,geo,x,y,z,detail,fold){
+function renderedPart(group,name,geo,x,y,z,detail,fold,radius){
  const [color,kind]={
    Board:[0xff5800,'board'],Cover:[0xff5800,'board'],Spine:[0xf95400,'board'],
    Pages:[0xf5f0e6,'pages'],Chalk:[0xeee8dd,'mineral'],Steel:[0x324d70,'steel'],
@@ -117,15 +117,21 @@ function renderedPart(group,name,geo,x,y,z,detail,fold){
  if(kind==='opal')mesh.renderOrder=2;
  const base=m.onBeforeCompile;
  const half=geo.boundingBox.max.clone();
- const radius=kind==='paper'?.055:kind==='board'?.114:.084;
+ // Navigation uses opaque swatches so the two pale sheets remain distinct.
+ const swatch={
+   Cover:0xff7325,Board:0xff7325,Spine:0xff7325,Pages:0xff7325,
+   Chalk:0xe5dfd4,Steel:0x354e70,Mist:0xa5cdd5,Silver:0xb6bcc3,
+   Sheet:fold?0xe4e7ea:0xbec6ce
+ }[name];
  m.customProgramCacheKey=()=>name+'-rendered-'+fold;
  m.onBeforeCompile=shader=>{
    base(shader);
    shader.uniforms.lineDetail=detail;
+   shader.uniforms.swatch={value:new T.Color(swatch).convertLinearToSRGB()};
    shader.uniforms.extent={value:half};
    shader.fragmentShader=`
      uniform float lineDetail;
-     uniform vec3 extent;
+     uniform vec3 extent,swatch;
      float penStroke(float d){
        return 1.-smoothstep(.02,.93,abs(d)/max(.00001,fwidth(d)));
      }
@@ -150,6 +156,7 @@ function renderedPart(group,name,geo,x,y,z,detail,fold){
          gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.79,.84,.88),.69*lineDetail*(1.-smoothstep(-.01,.01,crease)));
        `:''}
        gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.085,.135,.19),rule*lineDetail);
+       gl_FragColor=mix(vec4(swatch,1.),gl_FragColor,lineDetail);
      }
    `);
  };
@@ -162,8 +169,9 @@ export function createInkModels(hybrid=false){
  const book=new T.Group(),blocks=new T.Group(),sheets=new T.Group();
  blocks.name="mass";
  function part(group,name,color,w,h,d,x,y,z,r,kind=0){
+   if(hybrid)r*=.55;
    const geometry=rounded(w,h,d,r);
-   const mesh=hybrid?renderedPart(group,name,geometry,x,y+h/2,z,detail,kind===7):new T.Mesh(geometry,faceMaterial(color,w,h,d,r,kind,detail));
+   const mesh=hybrid?renderedPart(group,name,geometry,x,y+h/2,z,detail,kind===7,r):new T.Mesh(geometry,faceMaterial(color,w,h,d,r,kind,detail));
    mesh.name=name;
    mesh.position.set(x,y+h/2,z);
    const shell=new T.Mesh(geometry,outline);
@@ -192,7 +200,11 @@ export function createInkModels(hybrid=false){
  const groups=[book,blocks,sheets];
  return {groups,update(amount,dpr,width=innerWidth,height=innerHeight){
    const span=2*(hybrid?1.16-.52*amount:1.38-.64*amount);
-   if(hybrid)outline.uniforms.alpha.value=.43-.13*amount;
+   if(hybrid){
+     const line=1-T.MathUtils.smoothstep(amount,.32,.91);
+     outline.uniforms.alpha.value=.43*line;
+     outline.visible=line>0;
+   }
    pixel.value.set(span/width,span/height);
    detail.value=1-T.MathUtils.smoothstep(amount,.5,.96);
  }};

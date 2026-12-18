@@ -166,9 +166,13 @@ for(const t of [0,.5,1,.35,0]){
    assert.equal(shell.geometry,mesh.geometry);
    assert(shell.material.transparent&&!shell.material.depthWrite);
    assert(shell.material.uniforms.alpha.value<.5);
+   assert.equal(shell.material.visible,t<.91);
+   if(t===1||t===0)assert.equal(shell.material.uniforms.alpha.value,t===1?0:.43);
    const shader={...T.ShaderLib.physical,uniforms:{}};
    mesh.material.onBeforeCompile(shader);
    assert(shader.fragmentShader.includes('rule*lineDetail'));
+   assert(shader.uniforms.swatch.value.isColor);
+   if(t===1||t===0)assert.equal(shader.uniforms.lineDetail.value,1-t);
   });
  }
 }
