@@ -1,4 +1,5 @@
-import {photos,cv,resume} from './photography.js';
+import {site} from './editorial.js';
+import {cv,resume} from './photography.js';
 
 const $=s=>document.querySelector(s);
 const count=(position,total)=>[position+1,total].map(n=>String(n).padStart(2,'0')).join(' / ');
@@ -141,7 +142,7 @@ export function mountEditions(root){
   const sources=[...root.querySelectorAll('.sources a')];
   const proof=root.querySelector('.proof');
   const position=root.querySelector('.position');
-  const groups=[photos,cv,resume];
+  const groups=[site.photography,cv,resume];
   const indexes=[0,0,0];
   let group=0;
   function choose(g,i){
@@ -156,7 +157,10 @@ export function mountEditions(root){
     });
     proof.classList.toggle('document',g!==0);
     proof.setAttribute('aria-label','Enlarge · '+item.alt);
-    if(!g)sources[0].href=item.link;
+    if(!g){
+      sources[0].href=item.link;
+      proof.style.setProperty('--photo-ratio',item.width+' / '+item.height);
+    }
     position.textContent=count(index,list.length);
     preview(proof,item);
   }

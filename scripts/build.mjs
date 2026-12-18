@@ -46,7 +46,7 @@ for(const file of sourceFiles.filter(f=>f.endsWith('.js'))){
  const built=fs.readFileSync(path.join(out,file),'utf8');
  if(/['"][^'"]*\/three\.module\.js['"]/.test(built))throw Error('Unversioned Three.js in '+file);
 }
-fs.writeFileSync(path.join(out,'build-manifest.json'),JSON.stringify({build:'round91',files:hashes},null,2));
+fs.writeFileSync(path.join(out,'build-manifest.json'),JSON.stringify({build:'round92',files:hashes},null,2));
 for(const [f,hash] of Object.entries(hashes)){
  if(crypto.createHash('sha256').update(fs.readFileSync(path.join(out,f))).digest('hex')!==hash)throw Error('Copy mismatch: '+f);
 }

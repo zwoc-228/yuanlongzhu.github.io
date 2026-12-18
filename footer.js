@@ -34,6 +34,9 @@ export function bindFooter(){
       node.parentElement.style.setProperty('--hour',hour+'deg');
       node.parentElement.style.setProperty('--minute',minute+'deg');
     }
+    const local=document.getElementById('visitor');
+    local.parentElement.hidden=local.textContent===document.getElementById('pacific').textContent;
+    local.setAttribute('aria-label','Your local time '+local.textContent);
     document.getElementById('edition-year').textContent=now.getFullYear();
     timer=setTimeout(tick,60000-now.getTime()%60000+25);
   }

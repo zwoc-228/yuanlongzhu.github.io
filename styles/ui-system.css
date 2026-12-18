@@ -29,6 +29,14 @@
 }
 
 #dock-info{text-decoration:none}
+#dock-info span{
+  font:400 clamp(22px,1.47vw,27px)/1 Caveat,cursive;
+  top:calc(100% + 1px + clamp(15px,1vw,18px)*.65);
+  translate:-50% -50%;transform:translateY(-.085em) rotate(-5deg)
+}
+@media(max-width:480px),(max-height:500px){
+  #dock-info span{font-size:21px;top:calc(100% + 10px)}
+}
 /* The acrylic edge is shared by the handle and toolbar. */
 .site-header,.page-actions{bottom:var(--foot);border-radius:99px}
 #archive::before,.page-actions::before{
@@ -45,7 +53,7 @@
   display:grid;place-items:center;position:relative;height:44px;border-radius:99px;
   color:#2a3540;transition:color .22s,background-color .22s,transform .24s var(--ease)
 }
-#archive{width:100px;height:52px;display:flex;gap:8px;justify-content:center}
+#archive{width:100px;height:48px;display:flex;gap:8px;justify-content:center}
 #archive::before{width:62px;height:26px}
 #archive::after{
   content:"";position:absolute;width:26px;height:3px;background:currentColor;

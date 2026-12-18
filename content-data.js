@@ -1,29 +1,10 @@
-import {stories} from './story-data.js';
-import {translations} from './translations.js';
-import {essays} from './essays.js';
-function project(id,title,prefix,start,end){
- const pages=Array.from({length:end-start+1},(_,i)=>{
-  const key=prefix+(start+i);
-  return {key,...stories[key]};
- });
- return {id,title,pages,cover:pages[0].art[0]?.[0]};
-}
-const built=[
- project('information-relays','Information Relays','F',2,10),
- project('resource-paradox','Breaking the Resource Paradox','F',11,20),
- project('reimagine-everydayness','Reimagine Everydayness','F',21,29),
- project('static-travel','Static Travel','2',3,8),
- project('reproduce-tradition','Reproduce Tradition','2',9,15),
- project('the-fusion','The Fusion','2',16,22),
- project('spectacle','Famous for 15 minutes','2',23,27)];
+import {builtProjects,manuscripts} from './editorial.js';
 // Info has its own address and no entries in the Work catalogue.
 export const INFO=4;
 export const names=['Writing','Design','Research'];
-export const ORDER=built.map((record,index)=>({...record,selected:1,index}));
+export const ORDER=builtProjects.map((record,index)=>({...record,selected:1,index}));
 export const PORTFOLIO_ASSETS=ORDER.flatMap(r=>r.pages.flatMap(p=>p.art.map(a=>a[0])));
 
-// Keep the original portfolio page sequence independent of the manuscripts.
-const manuscripts=essays.map((essay,index)=>({...essay,translation:translations[essay.id],lang:'zh-Hans',selected:0,index}));
 const sections=[manuscripts,ORDER,[]];
 const archive=[...sections[1],...sections[0],...sections[2]];
 export function recordsFor(selected){

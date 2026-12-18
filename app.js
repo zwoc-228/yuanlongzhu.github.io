@@ -10,7 +10,7 @@ import {INFO, resolveRoute, indexPath, projectPath} from './content-data.js';
 import {rememberView, activateEntry, pushView, renderView} from './ui-view.js';
 import {bindFooter} from './footer.js';
 import {bindProgress,setupViewer} from './reader.js';
-import {bindArchive,bindProfile} from './controls.js';
+import {bindArchive,bindProfile,bindCapsule} from './controls.js';
 import {changePage} from './ui-motion.js';
 import { createDeskPin } from './desk-pin.js';
 import { createFrameRuntime, FRAME_ACTIVE, FRAME_RENDER, FRAME_REFLECTION } from './frame-runtime.js';
@@ -473,6 +473,7 @@ function bindUI(){
   $('#dock-top').onclick=()=>scroll($('#detail-card'),0);
   $('#dock-home').onclick=()=>navigate('home');
   $('#dock-work').onclick=()=>navigate('index',3);
+  bindCapsule($('.page-actions'));
   bindArchive($('#archive'),$('#dock-work').onclick);
   document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>navigate('index', +b.dataset.category));
   function point(i){

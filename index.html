@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en" data-boot="loading" data-scene-ready="false">
 <head>
-  <meta name="portfolio-build" content="round91">
+  <meta name="portfolio-build" content="round92">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
@@ -14,6 +14,7 @@
   <script>
     try { if(localStorage.getItem("portfolio.mode")==="dark") document.documentElement.dataset.mode="dark" } catch {}
   </script>
+  <link rel="preload" href="assets/type/caveat.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="home">
@@ -30,12 +31,14 @@
     <button data-dock="2" aria-label="Research"><span>Research</span></button>
     <a id="dock-info" data-profile href="#info"><span>Info</span></a>
   </nav>
-  <nav class="page-actions" aria-label="Page controls">
+  <nav class="page-actions compact" aria-label="Page controls">
+    <button id="unfold" aria-label="Open page controls" title="Open page controls" aria-expanded="false"></button>
     <button class="reading" id="dock-back" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
     <button id="dock-home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg></button>
     <button class="reading" id="dock-top" aria-label="Back to top" title="Back to top"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
     <button id="dock-work" aria-label="Work" title="Work"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     <button class="reading" id="dock-next" aria-label="Next project" title="Next project"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+    <span class="glaze" aria-hidden="true"></span>
     <input id="read-range" hidden aria-label="Reading progress" type="range" min="0" max="100" step=".1" value="0">
   </nav>
 
@@ -44,7 +47,7 @@
     <div class="utilities">
       <div class="times">
         <span><i aria-hidden="true"></i>Seattle <time id="pacific"></time></span>
-        <span><i aria-hidden="true"></i>Local <time id="visitor"></time></span>
+        <span hidden title="Your local time"><i aria-hidden="true"></i><time aria-label="Your local time" id="visitor"></time></span>
       </div>
       <button id="appearance" aria-pressed="false" aria-label="Dark mode" title="Switch to dark mode">
         <svg viewBox="0 0 20 20" width="19" height="19" aria-hidden="true"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.25" fill="none"/><path d="M10 2a8 8 0 0 0 0 16Z" fill="currentColor"/></svg>
@@ -128,6 +131,7 @@
     </article>
   </template>
 
+  <script type="application/json" id="edition-data">{}</script>
   <script src="assets/gsap.min.js"></script>
   <script type="module" src="app.js"></script>
 </body>

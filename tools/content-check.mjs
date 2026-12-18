@@ -142,8 +142,8 @@ console.log('PASS: 53 Design pages, all text blocks and 81 ordered figure groups
    assert(html.includes('href="'+file+'"'));
    assert.equal(fs.readFileSync(file).toString('ascii',0,5),'%PDF-');
  }
- assert.doesNotMatch(style,/caveat|cursive/i);
- assert.doesNotMatch(html,/read-percent|caveat/);
+ assert.match(style,/caveat.woff/);
+ assert.doesNotMatch(html,/read-percent/);
  assert.match(html,/id="read-range" hidden/);
  assert.match(html,/linkedin\.com\/in\/yuanlongzhu/);
  for(const id of ['back','home','top','work','next'])

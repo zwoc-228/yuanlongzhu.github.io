@@ -1,5 +1,6 @@
 import {mountEditions} from './reader.js';
-import {publications} from './publications.js';
+import {site} from './editorial.js';
+const publications=site.research;
 import {INFO,names,indexPath,projectPath,recordsFor,nextRecord} from './content-data.js';
 
 const $=selector=>document.querySelector(selector);
@@ -40,6 +41,13 @@ function bibliography(compact){
 export function renderIndex(selected,onOpen){
   if(selected===INFO){
     $('#index-content').replaceChildren($('#profile-page').content.cloneNode(true));
+    const info=site.info;
+    const bio=$('#index-content .bio');
+    bio.querySelector('h2').textContent=info.name;
+    bio.querySelector('header p').textContent=info.role;
+    bio.querySelector('.profile-text').replaceChildren(...info.bio.split(/\n\s*\n/).map(p=>element('p','',p)));
+    bio.querySelector('.degrees').replaceChildren(...info.degrees.split('\n').map(p=>element('p','',p)));
+    bio.querySelector('.linkedin').href=info.linkedin;
     mountEditions($('#index-content .editions'));
     return;
   }
