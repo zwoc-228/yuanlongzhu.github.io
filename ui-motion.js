@@ -1,12 +1,113 @@
-// The scene owns the home labels. Only the dialog animates independently.
-export function initUIMotion(){
-  const dialog=document.querySelector('#info');
-  const body=document.querySelector('#info-body');
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  function onOpen(){
-    if(!dialog.open||!globalThis.gsap||reduced.matches)return;
-    globalThis.gsap.fromTo(body,{opacity:0},{opacity:1,duration:.23,overwrite:true,clearProps:'opacity'});
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const ease='cubic-bezier(.22,.75,.19,1)';
+let stopMotion=null;
+
+// Recover the full image plane from the cover's object-fit crop. Both ends of
+// the journey use uniform scale, including a portrait opening out of a tile.
+export function imagePlane(box,ratio,x=.5,y=.5,zoom=1){
+  const width=Math.max(box.width,box.height*ratio)*zoom;
+  const height=width/ratio;
+  const left=(width-box.width)*x,top=(height-box.height)*y;
+  return {
+    x:box.left-left,y:box.top-top,width,
+    clip:[top/height,(width-left-box.width)/width,(height-top-box.height)/height,left/width]
+  };
+}
+function cover(panel,record){
+  if(!record?.cover)return null;
+  const img=panel.querySelector('.work[data-id="'+record.id+'"] img,.opening > .art img');
+  if(!img)return null;
+  const ratio=Number(img.getAttribute('width'))/Number(img.getAttribute('height'));
+  if(!Number.isFinite(ratio)||ratio<=0)return null;
+  const frame=img.closest('.frame');
+  const element=frame||img;
+  const box=element.getBoundingClientRect();
+  if(box.bottom<=0||box.top>=innerHeight||!box.width||!box.height)return null;
+  const [x,y]=getComputedStyle(img).objectPosition.split(' ').map(n=>parseFloat(n)/100);
+  const zoom=img.getBoundingClientRect().width/box.width;
+  const plane=imagePlane(box,ratio,x,y,zoom);
+  return {img,element,plane,radius:parseFloat(getComputedStyle(element).borderRadius)||0};
+}
+function keyframe({plane,radius},base){
+  const scale=plane.width/base;
+  const crop=plane.clip.map(n=>Math.max(n,0)*100+'%').join(' ');
+  return {
+    transform:'translate3d('+plane.x+'px,'+plane.y+'px,0) scale('+scale+')',
+    clipPath:'inset('+crop+' round '+radius/scale+'px)'
+  };
+}
+function cancel(){stopMotion?.()}
+
+export function changePage(previous,next,back,commit){
+  cancel();
+  if(!previous||previous.state==='home'||next.state==='home'||reduce.matches||
+      !Element.prototype.animate||document.hidden||document.body.classList.contains('is-transitioning')){
+    commit();
+    return;
   }
-  dialog.addEventListener('toggle',onOpen);
-  return ()=>dialog.removeEventListener('toggle',onOpen);
+  const main=document.querySelector('main');
+  const old=document.querySelector(previous.record?'#detail-card':'#category');
+  const target=document.querySelector(next.record?'#detail-card':'#category');
+  const shared=!!previous.record!==!!next.record ? previous.record||next.record : null;
+  const source=cover(old,shared);
+  const sheet=document.createElement('div');
+  sheet.className='page-surface leaving';
+  sheet.inert=true;
+  sheet.setAttribute('aria-hidden','true');
+  const offset=old.scrollTop;
+  const layer=old.querySelector(previous.record?'.plates':'.gallery');
+  // Move the real outgoing sheet. Never clone a long, lazily loaded project.
+  const retired=document.createElement('div');
+  retired.className=layer.className;
+  retired.append(...layer.childNodes);
+  retired.querySelector('#detail-title')?.removeAttribute('id');
+  sheet.append(retired);
+  main.append(sheet);
+  sheet.scrollTop=offset;
+  commit();
+
+  const dest=source?.img.naturalWidth&&cover(target,shared);
+  const animations=[];
+  const animate=(node,frames,duration,delay=0,easing=ease)=>{
+    const a=node.animate(frames,{duration,delay,easing,fill:'both'});
+    animations.push(a);
+    return a;
+  };
+  let flight;
+  const direction=back?-1:1;
+  const events=new AbortController();
+  const finish=()=>{
+    events.abort();
+    for(const a of animations)a.cancel();
+    flight?.remove();
+    sheet.remove();
+    if(dest)dest.element.style.visibility='';
+    stopMotion=null;
+  };
+  stopMotion=finish;
+  for(const event of ['wheel','touchstart','pointerdown','keydown','resize']){
+    window.addEventListener(event,cancel,{capture:true,passive:true,signal:events.signal});
+  }
+  let last;
+  if(dest){
+    const width=Math.max(source.plane.width,dest.plane.width);
+    flight=source.img.cloneNode();
+    flight.className='moving-cover';
+    flight.alt='';
+    flight.loading='eager';
+    flight.style.width=width+'px';
+    source.element.style.visibility=dest.element.style.visibility='hidden';
+    main.append(flight);
+    animate(sheet,[{opacity:1,transform:'none'},{opacity:0,transform:'translateY('+(-12*direction)+'px)'}],155);
+    animate(target,[{opacity:0,transform:'translateY('+(22*direction)+'px)'},{opacity:1,transform:'none'}],330,150);
+    last=animate(flight,[keyframe(source,width),keyframe(dest,width)],540,0,'cubic-bezier(.33,.04,.13,1)');
+  }else{
+    // A single moving boundary replaces the old page. Text never double-exposes.
+    const sign=previous.record||next.record?direction:Math.sign(next.selected-previous.selected)||direction;
+    const inset=sign>0?'inset(0 100% 0 0)':'inset(0 0 0 100%)';
+    animate(target,[{transform:'translateX('+(sign*28)+'px)'},{transform:'none'}],405);
+    last=animate(sheet,[{clipPath:'inset(0 0 0 0)',transform:'none'},
+      {clipPath:inset,transform:'translateX('+(-sign*18)+'px)'}],405);
+  }
+  last.onfinish=()=>{if(stopMotion===finish)finish()};
 }

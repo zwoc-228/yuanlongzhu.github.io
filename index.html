@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en" data-boot="loading" data-scene-ready="false">
 <head>
-  <meta name="portfolio-build" content="round77">
+  <meta name="portfolio-build" content="round78">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <title>Yuanlong Zhu — Writing, Architecture, Research</title>
-  <meta name="description" content="Writing, architecture and research by Yuanlong Zhu. Selected works.">
+  <title>Yuanlong Zhu — Writing, Design, Research</title>
+  <meta name="description" content="Writing, design and research by Yuanlong Zhu. Selected works.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23d4d5d4'/%3E%3Ctext x='7' y='24' font-family='serif' font-size='24'%3EY%3C/text%3E%3C/svg%3E">
   <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#ffffff}html[data-boot="loading"] body::before{content:"";position:fixed;inset:0;z-index:9999;background:#ffffff}</style>
   <link rel="stylesheet" href="style.css">
@@ -19,14 +19,13 @@
     <button id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false"></button>
     <nav id="menu" aria-label="Main" inert>
       <button id="archive">Work</button>
-      <button id="brand" hidden>Home</button>
       <button data-dialog="about">Info</button>
     </nav>
   </header>
   <nav class="model-dock" aria-label="Portfolio navigation">
 
     <button data-dock="0" aria-label="Writing"><span>Writing</span></button>
-    <button data-dock="1" aria-label="Architecture"><span>Architecture</span></button>
+    <button data-dock="1" aria-label="Design"><span>Design</span></button>
     <button data-dock="2" aria-label="Research"><span>Research</span></button>
   </nav>
   <nav class="page-actions" aria-label="Page controls">
@@ -34,41 +33,29 @@
     <button data-dialog="about">Info</button><button class="reading" id="dock-next" aria-label="Next project" title="Next project"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
   </nav>
 
-  <div class="home-print" aria-hidden="true"></div>
   <main>
     <div id="home-labels" class="home-labels" aria-label="Portfolio categories">
       <button data-category="0" class="object-label object-label--writing">
         <em>Writing</em>
       </button>
-      <button data-category="1" class="object-label object-label--architecture">
-        <em>Architecture</em>
+      <button data-category="1" class="object-label object-label--design">
+        <em>Design</em>
       </button>
       <button data-category="2" class="object-label object-label--research">
         <em>Research</em>
       </button>
     </div>
 
-    <section id="category" hidden>
-      <aside class="category-panel liquid-panel-dom">
-        <h1 id="category-title"></h1>
-        <nav id="preview-works" aria-labelledby="category-title"></nav>
-        <div id="filters"></div>
-        <div class="category-actions">
-          <button id="enter"><span>View all</span> →</button>
-
-        </div>
-      </aside>
-      <div id="index-content" class="index-content liquid-panel-dom"></div>
+    <section id="category" class="page-surface" aria-labelledby="category-title" hidden>
+      <h1 id="category-title" class="visually-hidden"></h1>
+      <div id="index-content"></div>
     </section>
-      <article id="detail-card" class="detail-card" hidden aria-live="polite">
-        <h2 id="detail-title" tabindex="-1"></h2>
-        <div id="project-plates"></div>
-      </article>
+    <article id="detail-card" class="page-surface" aria-labelledby="detail-title" hidden>
+      <div id="project-plates" class="plates"></div>
+    </article>
   </main>
 
-
-
-  <dialog id="info" class="liquid-dialog-dom">
+  <dialog id="info" aria-labelledby="info-title">
     <button class="close" aria-label="Close">×</button>
     <div id="info-body"></div>
   </dialog>

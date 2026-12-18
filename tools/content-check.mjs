@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {ORDER,PORTFOLIO_ASSETS} from '../content-data.js';
+import {ORDER,PORTFOLIO_ASSETS,names,indexPath,projectPath,resolveRoute} from '../content-data.js';
 assert.deepEqual(ORDER.map(r=>r.id),['information-relays','resource-paradox','reimagine-everydayness','preface','static-travel','reproduce-tradition','the-fusion','spectacle']);
 assert.deepEqual(ORDER.map(r=>r.pages.length),[9,10,9,1,6,7,7,5]);
 const keys=[...Array.from({length:28},(_,i)=>'F'+(i+2)),...Array.from({length:26},(_,i)=>'2'+(i+2))];
@@ -11,6 +11,7 @@ class Node {
  children=[];
  append(...nodes){this.children.push(...nodes)}
  dataset={};
+ style={setProperty(key,value){this[key]=value}};
 }
 globalThis.document={createElement:()=>new Node()};
 globalThis.Image=class extends Node {};
@@ -47,21 +48,21 @@ console.log('PASS: 54 source pages, all text blocks and 81 ordered figure groups
 const {activateEntry,pushView,rememberView,restoreView}=await import('../ui-view.js');
 const panel={scrollTop:0,scrollTo({top}){this.scrollTop=top}};
 let detail=false;
-document.body={classList:{contains:()=>detail}};
+document.body={classList:{contains:name=>name==='detail-open'&&detail}};
 document.querySelector=()=>panel;
 globalThis.history={state:null,replaceState(data){this.state=data},pushState(data){this.state=data}};
 activateEntry();
 const listing=history.state;
 panel.scrollTop=342;
 rememberView();
-pushView({caseId:'a'},'#architecture/a');
+pushView({caseId:'a'},'#design/a');
 const first=history.state;
 detail=true;
 restoreView();
 assert.equal(panel.scrollTop,0);
 panel.scrollTop=1250;
 rememberView();
-pushView({caseId:'b'},'#architecture/b');
+pushView({caseId:'b'},'#design/b');
 restoreView();
 assert.equal(panel.scrollTop,0);
 for(const [target,y] of [[first,1250],[listing,342],[first,1250]]){
@@ -73,3 +74,30 @@ for(const [target,y] of [[first,1250],[listing,342],[first,1250]]){
  assert.equal(panel.scrollTop,y);
 }
 console.log('PASS: independent history positions for list, detail, next, back and forward.');
+
+assert.deepEqual(names,['Writing','Design','Research']);
+for(const record of ORDER){
+  const path=projectPath(record);
+  assert.equal(resolveRoute(path).record,record);
+  assert.equal(resolveRoute(path.replace('#design/','#architecture/')).path,path);
+  assert.equal(resolveRoute(path).selected,record.selected);
+}
+for(const group of [0,1,2,3])assert.equal(resolveRoute(indexPath(group)).selected,group);
+assert.equal(resolveRoute('#architecture/preview').path,'#design/index');
+assert.equal(resolveRoute('#writing/lagging-dam').path,'#design/information-relays');
+assert.equal(resolveRoute('#architecture/index').path,'#design/index');
+assert.equal(resolveRoute('#home').state,'home');
+console.log('PASS: all project, category and previous Architecture links.');
+
+const {imagePlane}=await import('../ui-motion.js');
+for(const [width,height] of [[654,480],[325,267],[400,566],[315,250]]){
+  for(const ratio of [.707,1.28])for(const zoom of [1,1.033]){
+    const rect={left:25,top:176,width,height};
+    const {x,y,width:w,clip:[top,right,bottom,left]}=imagePlane(rect,ratio,.5,.73,zoom);
+    const h=w/ratio;
+    for(const delta of [x+w*left-rect.left,y+h*top-rect.top,w*(1-left-right)-width,h*(1-top-bottom)-height]){
+      assert(Math.abs(delta)<.0001,'Cover and figure bounds must coincide');
+    }
+  }
+}
+console.log('PASS: continuous gallery crops on mobile and desktop, including pointer zoom.');

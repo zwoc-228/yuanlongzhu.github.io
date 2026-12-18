@@ -1,8 +1,23 @@
-/* One type family throughout the interface; source artwork retains its own typography. */
 :root{
- --font-serif:Arial,Helvetica,sans-serif;
- --font-display:Arial,Helvetica,sans-serif;
- --font-ui:Arial,Helvetica,sans-serif;
- --ink:#373c3c;--ink-soft:#6a7475;--paper:#f8f8f5;
- --ease-out:cubic-bezier(.16,1,.3,1);--ease-soft:cubic-bezier(.22,1,.36,1);
+  color-scheme:light;
+  --type:"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --ink:#1b1c1b;
+  --secondary:#626462;
+  --rule:#d9dbd8;
+  --paper:#fff;
+  --soft:#f4f5f4;
+  --gutter:clamp(18px,5.3vw,100px);
+  --gap:clamp(18px,2.2vw,38px);
+  --measure:1360px;
+  --label:clamp(13px,.96vw,15px);
+  --text:clamp(17px,1.28vw,20px);
+  --subheading:clamp(23px,1.85vw,32px);
+  --heading:clamp(30px,2.7vw,48px);
+  --title:clamp(44px,4.35vw,74px);
+  --ease:cubic-bezier(.22,.75,.19,1);
+  --foot:max(18px,env(safe-area-inset-bottom));
+  --model-top:max(15px,env(safe-area-inset-top));
+  --model-size:clamp(43px,5.4vh,56px);
+  --nav-space:calc(var(--model-top) + var(--model-size) + 54px);
+  --end-space:calc(98px + var(--foot));
 }

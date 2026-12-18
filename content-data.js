@@ -16,7 +16,34 @@ const built=[
  project('the-fusion','The Fusion','2',16,22)
 ];
 const research=[project('spectacle','Famous for 15 minutes','2',23,27)];
-export const PROJECT_RECORDS=[writing,built,research],names=['Writing','Architecture','Research'],cats=[[],[],[]],titles=PROJECT_RECORDS.map(g=>g.map(r=>r.title)),subs=[],statements=[];
+const PROJECT_RECORDS=[writing,built,research];
+export const names=['Writing','Design','Research'];
 export const ORDER=[1,0,2].flatMap(selected=>PROJECT_RECORDS[selected].map((r,index)=>({...r,selected,index})));
 ORDER.splice(3,0,...ORDER.splice(6,1));
 export const PORTFOLIO_ASSETS=ORDER.flatMap(r=>r.pages.flatMap(p=>p.art.map(a=>a[0])));
+
+const oldProjects = new Map([
+  ['lagging-dam','information-relays'], ['atmosphere','information-relays'],
+  ['echoes-of-history','reimagine-everydayness'], ['edited-narrative','reimagine-everydayness'],
+  ['energy','resource-paradox']
+]);
+export function indexPath(i){
+  return i===3 ? '#work' : '#'+names[i].toLowerCase()+'/index';
+}
+export function projectPath(record){
+  return '#'+names[record.selected].toLowerCase()+'/'+record.id;
+}
+
+// Legacy URLs are canonicalized in place, keeping the history entry and scroll offset.
+export function resolveRoute(hash){
+  const [part,id]=hash.slice(1).toLowerCase().split('/');
+  const group=part==='architecture'?'design':part;
+  const selected=names.findIndex(name=>name.toLowerCase()===group);
+  const record=ORDER.find(r=>r.id===(oldProjects.get(id)??id));
+  if(record&&(selected>=0||part==='work')){
+    return {state:'index',selected:record.selected,record,path:projectPath(record)};
+  }
+  if(part==='work')return {state:'index',selected:3,path:'#work'};
+  if(selected>=0)return {state:'index',selected,path:indexPath(selected)};
+  return {state:'home',selected:1,path:hash?'#home':''};
+}

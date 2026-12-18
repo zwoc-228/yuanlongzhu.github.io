@@ -6,10 +6,10 @@ import { createStudioEnvironment } from './studio-environment.js';
 import { createContactShadows } from './contact-shadows.js';
 import { createModels } from './models.js';
 import { HOME_TRANSFORMS, homePose } from './scene-layout.js';
-import { PROJECT_RECORDS, names, cats, titles, subs, statements } from './content-data.js';
-import { rememberView, activateEntry, restoreView, pushView, openCase, applyViewState, syncFilterButtons, renderIndex, showProjectDetail, hideProjectDetail, showInfo } from './ui-view.js';
+import {resolveRoute, indexPath, projectPath} from './content-data.js';
+import {rememberView, activateEntry, pushView, renderView, showInfo} from './ui-view.js';
+import {changePage} from './ui-motion.js';
 import { createLiquidHeader } from './liquid-header.js';
-import { initUIMotion } from './ui-motion.js';
 import { createFrameRuntime, FRAME_ACTIVE, FRAME_RENDER, FRAME_REFLECTION } from './frame-runtime.js';
 
 const $ = (s) => document.querySelector(s);
@@ -19,7 +19,6 @@ const smooth = x => x*x*(3-2*x);
 
 let state = 'home';
 let selected = 1;
-let filter = 'All';
 let renderer, scene, camera, runtime;
 const style=new URLSearchParams(location.search).get('style');
 const inkMode=style==='ink',hybrid=!inkMode&&style!=='studio';
@@ -173,10 +172,6 @@ function updateLift(dt){
 function pickModel(e){
  pointer.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);
  raycaster.setFromCamera(pointer,camera);
- if(state==='preview'){
-   const bounds=new T.Box3().setFromObject(models[selected].children[0]);
-   return raycaster.ray.intersectBox(bounds,hitPoint)?selected:-1;
- }
  let best=-1,distance=Infinity;
  homeHitBoxes.forEach((box,i)=>{
    const hit=raycaster.ray.intersectBox(box,hitPoint);
@@ -214,8 +209,8 @@ function poseDock(amount,targets){
  planCamera.projectionMatrixInverse.copy(p).invert();
  models.forEach((root,i)=>{
    const t=targets[i];
-   const move=amount,turn=1-(1-amount)**1.5;
-   const shrink=1-(1-amount)**1.28;
+   const move=amount,turn=1-(1-amount)**1.32;
+   const shrink=1-(1-amount)**1.16;
    root.position.lerpVectors(t.origin,t.destination,move);
    root.quaternion.slerpQuaternions(t.orientation,t.top,turn);
    root.userData.planScale=t.scale;
@@ -263,10 +258,9 @@ function updateTransition(){
  settleBlocks(tr.blocks,rest);
  models.forEach((root,i)=>{
    const before=tr.initial[i];
-   if(before.open)articulate(root,i,before.open*rest);
+   if(before.open&&root.userData.open!==before.open*rest)articulate(root,i,before.open*rest);
  });
- if(state==='home')document.body.style.setProperty('--labels',smooth(Math.max(0,1-amount*4)));
- document.body.style.setProperty('--arrival',smooth(Math.max(0,(amount-.49)/.51)));
+ document.body.style.setProperty('--arrival',smooth(Math.min(1,Math.max(0,(amount-.34)/.62))));
  if(t===1){
    transition=null;
    document.documentElement.dataset.sceneReady='true';
@@ -279,10 +273,9 @@ let dockHover=-1;
 function animateSlots(dt){
  let moving=false,dirty=false;
  for(const [i,root] of models.entries()){
-   const button=document.querySelector('[data-dock="'+i+'"]');
-   const target=!reduced&&dockHover===i?1.055:1;
+   const target=!reduced&&dockHover===i?1.075:1;
    const old=root.userData.zoom??1;
-   let z=target+(old-target)*Math.exp(-dt*16);
+   let z=target+(old-target)*Math.exp(-dt*13);
    if(Math.abs(z-target)<.001)z=target;
    if(z!==old){
      root.userData.zoom=z;
@@ -340,7 +333,7 @@ function updateHomeComposition(){
 function layout(request = true) {
   if (!camera || !renderer) return;
   const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h);
+  renderer.setSize(w, h, false);
   updateHomeComposition();
 
   fitStudioCamera(camera, w, h, homeHeaderBoxes);
@@ -352,141 +345,47 @@ function layout(request = true) {
   if (request) runtime?.renderWithReflection();
 }
 
-function drawIndex() {
-  renderIndex({ state, selected, filter, cats, titles, subs, onOpen: (item) => { openCase(item);  runtime?.request(FRAME_RENDER); } });
-}
-function handleFilter(nextFilter) {
-  hideProjectDetail();
-  if (state === 'preview') { navigate('index', selected); filter = nextFilter; }
-  else filter = nextFilter;
-  drawIndex();
-  syncFilterButtons(filter);
-}
 function settleModels(){
- poseDock(state==='home'?0:1,getTargets());
- settleBlocks();
+  poseDock(state==='home'?0:1,getTargets());
+  settleBlocks();
 }
-function openPreview(record){
-  openCase(record);
-}
+let current=null;
+function readHash({initial=false,back=false}={}){
+  const route=resolveRoute(location.hash);
+  if(route.path!==location.hash)history.replaceState(history.state,'',route.path);
+  const previous=current;
+  const crossing=previous&&previous.state!==route.state;
+  const travel=crossing&&!graphicsLost&&models.length&&runtime;
+  if(!initial&&crossing)hoverModel(-1);
+  if(travel)document.body.classList.add('is-transitioning');
+  current=route;
+  state=route.state;
+  selected=route.selected;
+  if(state==='home')dockHover=-1;
 
-function navigate(s, i = selected, push = true) {
-  const previous=state;
-  if(s==="home")dockHover=-1;
-  if(s==='home'&&i===3)i=1;
-  if(s===state && i===selected && !document.body.classList.contains('detail-open'))return;
-  if(push)rememberView();
-  hideProjectDetail();
-
-  document.body.style.setProperty('--reveal',s==='preview'&&!reduced&&models.length?0:1);
-  document.body.style.setProperty('--labels',s==='home'&&!reduced&&models.length?0:1);
-  hoverModel(-1);
-  state = s; selected = i; filter = 'All';
-  if(renderer)renderer.domElement.style.cursor='';
-  applyViewState({ state, selected, names, cats, statements, filter, onFilter: handleFilter, onPreviewOpen: openPreview });
-  drawIndex();
-  
-  if (push) pushView({ state, selected, origin:previous }, state === 'home' ? '#home' : i===3?'#work':'#' + names[i].toLowerCase() + '/' + state);
-  if(!graphicsLost&&models.length&&runtime&&(ink||contactShadows)&&!(previous==='index'&&state==='index')){
+  changePage(previous,route,back,()=>renderView(route,openCase,{initial,keyboardNav,previous}));
+  if(travel){
     startTransition();
     updateTransition();
     drawFrame();
   }
-  if(!keyboardNav)return;
-  if(state==='preview'){
-    $('#preview-works a')?.focus({preventScroll:true});
-  }
-  else if(state==='index')$('.model-dock [aria-current]')?.focus({preventScroll:true});
-  else if(previous==='index')document.querySelectorAll('[data-category]')[i]?.focus({preventScroll:true});
 }
-function readHash(push = false, immediate = false) {
-  const h = location.hash.slice(1).split('/');
-  const legacy={'lagging-dam':'information-relays',atmosphere:'information-relays','echoes-of-history':'reimagine-everydayness','edited-narrative':'reimagine-everydayness',energy:'resource-paradox'};
-  if(Object.hasOwn(legacy,h[1])){
-    h[1]=legacy[h[1]];h[0]='architecture';
-    history.replaceState({viewId:history.state?.viewId},'','#'+h.join('/'));
-  }
-  const i = names.findIndex(x => x.toLowerCase() === h[0]);
-  const all=h[0]==='work'||(history.state?.returnMode==='work'&&history.state?.caseId===h[1]);
-  const nextState=all||i>=0?'index':'home';
-  if(h[1]==='preview'&&i>=0)history.replaceState({state:'index',selected:i,viewId:history.state?.viewId},'','#'+h[0]+'/index');
-  const index=PROJECT_RECORDS[i]?.findIndex(r=>r.id===h[1])??-1;
-  const open=()=>{if(index>=0)showProjectDetail({...PROJECT_RECORDS[i][index],selected:i,index})};
-  const nextSelected = all?3:i<0?(selected===3?1:selected):i;
-  if (!immediate) {
-    if(state===nextState&&selected===nextSelected){
-      if(index<0)hideProjectDetail();else open();
-      return;
-    }
-    navigate(nextState,nextSelected,push);open();
-    return;
-  }
-
-  // Initial page load must not manufacture a transition from HOME to HOME.  The old
-  // route path started the frame runtime while textures/models were still settling,
-  // which exposed a stretched default WebGL frame before the real scene appeared.
-  hideProjectDetail();
-  state = nextState;
-  selected = nextSelected;
-  filter = 'All';
-  applyViewState({ state, selected, names, cats, statements, filter, onFilter: handleFilter, onPreviewOpen: openPreview });
-  drawIndex();
-  open();
-  settleModels();
-  document.body.classList.remove('is-transitioning');
-  transition = null;
-  if (push) history.pushState({ state, selected }, '', state === 'home' ? '#home' : '#' + names[selected].toLowerCase() + '/' + state);
+function navigate(s,i=selected){
+  const path=s==='home'?'#home':indexPath(i);
+  if(current?.path===path)return;
+  rememberView();
+  pushView({origin:state},path);
+  readHash();
 }
-
-function bindUI() {
+function openCase(record){
+  rememberView();
+  const returnMode=current.record?'detail':selected===3?'work':'index';
+  pushView({caseId:record.id,returnMode},projectPath(record));
+  readHash();
+}
+function bindUI(){
   history.scrollRestoration='manual';
   activateEntry();
-  const print=document.querySelector('.home-print');
-  document.querySelectorAll('.object-label').forEach((b,i)=>{
-    const pick=()=>print.dataset.focus=i;
-    b.addEventListener('pointerenter',e=>{
-      pick();
-      if(!transition&&state==='home'&&pointerHover.matches&&e.pointerType!=='touch')hoverModel(i,e);
-    });
-    b.addEventListener('pointermove',e=>{
-      if(i===1&&!transition&&state==='home'&&pointerHover.matches&&e.pointerType!=='touch')hoverModel(i,e);
-    });
-    b.addEventListener('pointerleave',()=>hoverModel(-1));
-    b.addEventListener('focus',pick);
-  });
-  const buttons=document.querySelectorAll('[data-dock]');
-  function point(i){dockHover=i;runtime?.request(FRAME_ACTIVE)}
-  buttons.forEach((b,i)=>{
-    b.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')point(i)});
-    b.addEventListener('pointerleave',()=>point(-1));
-    b.addEventListener('focus',()=>{if(b.matches(':focus-visible'))point(i)});
-    b.addEventListener('blur',()=>point(-1));
-  });
-  new MutationObserver(()=>runtime?.request(FRAME_ACTIVE)).observe($('.model-dock'),{subtree:true,attributes:true,attributeFilter:['aria-current']});
-  $('#dock-back').onclick=exitCase;
-  $('#dock-top').onclick=()=>$('#detail-card').scrollTo({top:0,behavior:reduced?'instant':'smooth'});
-  $('#dock-home').onclick=()=>navigate('home');
-  document.querySelectorAll('[data-dock]').forEach(b=>b.onclick=()=>{
-    const i=Number(b.dataset.dock);
-    if(document.body.classList.contains('detail-open')){
-      if(selected===i&&history.state?.returnMode==='index')return exitCase();
-      return navigate('index',i);
-    }
-    if(state==='index'&&selected===i){
-      $('#category').scrollTo({top:0,behavior:reduced?'instant':'smooth'});return;
-    }
-    navigate('index',i);
-  });
-  $('#brand').onclick=()=>navigate('home');
-  $('#archive').onclick=()=>{
-    if(state==='index'&&selected===3&&document.body.classList.contains('detail-open'))return exitCase();
-    navigate('index',3);
-    $('#category').scrollTop=0;
-  };
-  $('#enter').onclick = () => navigate('index');
-
-  document.querySelectorAll('[data-category]').forEach(b => b.onclick = () => navigate('index', +b.dataset.category));
-  $('.close').onclick = () => $('#info').close();
   let pending=false;
   function goBack(){
     if(pending)return;
@@ -494,53 +393,74 @@ function bindUI() {
     history.back();
   }
   function exitCase(){
-    if(history.state?.caseId&&history.state?.returnMode){goBack();return}
-    const i=names.findIndex(n=>location.hash.startsWith('#'+n.toLowerCase()+'/'));
-    if(i<0)return navigate('home');
-    history.replaceState({state,selected:i,viewId:history.state?.viewId},'', '#'+names[i].toLowerCase()+'/index');
-    readHash(false);
+    if(!current.record)return;
+    if(history.state?.caseId===current.record.id&&history.state.returnMode)return goBack();
+    // A direct link has no preceding list in this tab.
+    history.replaceState(null,'',indexPath(selected));
+    activateEntry();
+    readHash({back:true});
   }
-  $('#info').addEventListener('click', e => { if (e.target === $('#info')) $('#info').close(); });
-  document.querySelectorAll('[data-dialog]').forEach(b => b.onclick = () => showInfo(b.dataset.dialog === 'about' ? 'Yuanlong Zhu' : 'Contact', b.dataset.dialog === 'about' ? 'Architecture, writing and research, 2021–2023.' : 'linkedin.com/in/yuanlongzhu'));
-  window.addEventListener('keydown', e => {
-    if(e.defaultPrevented||$('#info').open||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
-    if(state==='index'&&['PageDown','PageUp','Home','End'].includes(e.key)){
-      const panel=$(document.body.classList.contains('detail-open')?'#detail-card':'#category');
-      const step=Math.max(64,panel.clientHeight-180);
-      const top={PageDown:panel.scrollTop+step,PageUp:panel.scrollTop-step,Home:0,End:panel.scrollHeight}[e.key];
+  const scroll=(panel,top,instant=false)=>panel.scrollTo({top,behavior:reduced||instant?'instant':'smooth'});
+  $('#dock-back').onclick=exitCase;
+  $('#dock-top').onclick=()=>scroll($('#detail-card'),0);
+  $('#dock-home').onclick=()=>navigate('home');
+  $('#archive').onclick=()=>navigate('index',3);
+  document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>navigate('index', +b.dataset.category));
+  function point(i){
+    if(dockHover===i)return;
+    dockHover=i;
+    runtime?.request(FRAME_ACTIVE);
+  }
+  document.querySelectorAll('[data-dock]').forEach((b,i)=>{
+    b.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')point(i)});
+    b.addEventListener('pointerleave',()=>point(-1));
+    b.addEventListener('focus',()=>{if(b.matches(':focus-visible'))point(i)});
+    b.addEventListener('blur',()=>point(-1));
+    b.onclick=()=>{
+      if(selected===i){
+        if(!current.record)return scroll($('#category'),0);
+        if(history.state?.returnMode==='index')return exitCase();
+      }
+      navigate('index',i);
+    };
+  });
+  const info=$('#info');
+  $('.close').onclick=()=>info.close();
+  info.addEventListener('click',e=>{
+    if(e.target!==info)return;
+    const r=info.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)info.close();
+  });
+  document.querySelectorAll('[data-dialog]').forEach(b=>b.onclick=()=>showInfo());
+  window.addEventListener('keydown',e=>{
+    if(e.defaultPrevented||info.open||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+    if(state==='index'&&['PageDown','PageUp','Home','End','ArrowUp','ArrowDown'].includes(e.key)){
+      const panel=$(current.record?'#detail-card':'#category');
+      const step=Math.max(64,panel.clientHeight-180),y=panel.scrollTop;
+      const top={PageDown:y+step,PageUp:y-step,Home:0,End:panel.scrollHeight,ArrowUp:y-60,ArrowDown:y+60}[e.key];
       e.preventDefault();
-      panel.scrollTo({top,behavior:reduced||e.repeat?'instant':'smooth'});
+      scroll(panel,top,e.repeat);
       return;
     }
     if(e.key!=='Escape')return;
-    if (document.body.classList.contains('detail-open')) { exitCase();  runtime?.request(FRAME_RENDER); return; }
+    if(current.record)return exitCase();
     if(state!=='home')history.state?.origin?goBack():navigate('home');
   });
-  window.addEventListener('popstate', () => {
+  window.addEventListener('popstate',()=>{
     pending=false;
     rememberView();
-    activateEntry();
-    if($('#info').open)$('#info').close();
-    readHash(false);
-    restoreView();
+    const back=activateEntry();
+    if(info.open)info.close();
+    readHash({back});
   });
-
 }
 
 function bindSceneInput() {
   const canvas=renderer.domElement;
-  const panel=$('#category');
-  panel.addEventListener('click',e=>{
-    if(e.target===panel&&state==='preview'&&!transition&&pickModel(e)>=0)navigate('index',selected);
-  });
-  panel.addEventListener('pointermove',e=>{
-    panel.style.cursor=state==='preview'&&!transition&&e.target===panel&&pickModel(e)>=0?'pointer':'';
-  });
   canvas.addEventListener('pointermove',e=>{
     if(transition||state==='index'||e.pointerType==='touch'||!pointerHover.matches)return;
     const index=pickModel(e);
-    if(state==='home')hoverModel(index,e);
-    else canvas.style.cursor=index<0?'':'pointer';
+    hoverModel(index,e);
   },{passive:true});
   const leave=()=>{hoverModel(-1);canvas.style.cursor='';};
   for(const event of ['pointerleave','pointercancel'])canvas.addEventListener(event,leave);
@@ -549,8 +469,7 @@ function bindSceneInput() {
     if(state==='index'||transition||document.body.classList.contains('detail-open'))return;
     const bestIndex=pickModel(e);
     if(bestIndex<0)return;
-    if(state==='preview')navigate('index',selected);
-    else navigate('index', bestIndex);
+    navigate('index', bestIndex);
   });
   renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault();
     graphicsLost=true;
@@ -584,11 +503,8 @@ function bindSceneInput() {
 async function init() {
   try {
     bindUI();
-    initUIMotion();
-    if(location.hash==='#work'||!location.hash.endsWith('/preview')&&names.some(name=>location.hash.startsWith('#'+name.toLowerCase()+'/'))){
-      readHash(false);
-      document.documentElement.dataset.boot='ready';
-    }
+    readHash({initial:true});
+    if(state==='index')document.documentElement.dataset.boot='ready';
     renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(devicePixelRatio, lowPower ? 1.25 : 1.7));
     renderer.shadowMap.enabled=false;
@@ -636,7 +552,6 @@ async function init() {
 
     bindSceneInput();
     layout(false);
-    if(state==='home')readHash(false,true);
 
     // Wait for the local display fonts before exposing the first frame so header/label
     // measurements cannot shift after the scene is visible.
@@ -667,7 +582,7 @@ async function init() {
     $('#failure').hidden = true;
     if(!runtime)runtime=createFrameRuntime(()=>{});
     if(!liquidHeader)liquidHeader=createLiquidHeader({runtime});
-    try { readHash(false); } catch {}
+    if(!current)readHash({initial:true});
   }
 }
 

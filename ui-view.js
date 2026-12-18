@@ -1,148 +1,43 @@
-import {PROJECT_RECORDS,ORDER} from './content-data.js';
-let detailEnterTimer = 0;
-let categoryEnterTimer = 0;
-let detailOpener = null;
+import {ORDER,names,projectPath} from './content-data.js';
 
-export function applyViewState({ state, selected, names, cats, statements = [], filter, onFilter, onPreviewOpen }) {
-  document.body.classList.remove('home','preview','index');
-  document.body.classList.add(state);
+const $=selector=>document.querySelector(selector);
 
-  highlightModel(selected);
-  const brand=document.querySelector('#brand');
-  brand.hidden=state==='home';
-  const homeLabels = document.querySelector('#home-labels');
-  const footer = document.querySelector('footer');
-  const category = document.querySelector('#category');
-  const number = document.querySelector('#number');
-  const title = document.querySelector('#category-title');
-  const filters = document.querySelector('#filters');
-  const statement = document.querySelector('#category-statement');
-  const detail = document.querySelector('#detail-card');
-
-  document.title=state==='home'?'Yuanlong Zhu — Writing, Architecture, Research':(names[selected]||'Work')+' — Yuanlong Zhu';
-  if (homeLabels) homeLabels.inert = state !== 'home';
-  if (footer) footer.inert = state !== 'home';
-
-  if (category) {
-    category.inert=false;
-    clearTimeout(categoryEnterTimer);
-    if (state === 'home') {
-      category.hidden = true;
-      category.dataset.phase = 'idle';
-    } else {
-      category.scrollTop=0;
-      category.dataset.phase = 'enter';
-
-      category.hidden = false;
-      categoryEnterTimer = setTimeout(() => { if (!category.hidden) category.dataset.phase = 'ready'; }, 16);
-    }
-  }
-
-  if (detail) {
-    clearTimeout(detailEnterTimer);
-    detail.hidden = true;
-    detail.inert = true;
-    detail.dataset.phase = 'idle';
-    document.body.classList.remove('detail-open');
-  }
-
-  if (number) number.textContent = `0${selected + 1}`;
-  if (title) title.textContent = names[selected]||'Work';
-  if (statement) statement.textContent = statements[selected] || '';
-
-  category.dataset.group=selected;
-  const roleMap = [2, 0, 1];
-  document.querySelectorAll('.profession [data-role-index]').forEach((node) => {
-    node.classList.toggle('active', state !== 'home' && Number(node.dataset.roleIndex) === roleMap[selected]);
-  });
-
-  const works=document.querySelector('#preview-works');
-  works.replaceChildren();
-  if(state==='preview'){
-    PROJECT_RECORDS[selected].forEach((record,index)=>{
-      const link=document.createElement('a');
-      link.href='#'+names[selected].toLowerCase()+'/'+record.id;
-      const meta=document.createElement('small');
-      meta.textContent=record.cover?[record.location,record.year].filter(Boolean).join(' · '):'Portfolio preface';
-      const label=document.createElement('span');
-      label.textContent=record.title;
-      link.append(label,meta);
-      link.onclick=e=>{
-        if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
-        e.preventDefault();
-        detailOpener=link;
-        onPreviewOpen({...record,selected,index});
-      };
-      works.append(link);
-    });
-  }
-  if (!filters) return;
-  filters.replaceChildren();
-  if(selected===3){filters.hidden=true;return}
-  filters.hidden=cats[selected].length<2;
-  const values = state === 'index' ? ['All', ...cats[selected]] : cats[selected];
-
-  for (const value of values) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = value;
-    button.classList.toggle('active', value === filter);
-    button.addEventListener('click', () => onFilter(value));
-    filters.append(button);
-  }
-}
-
-export function syncFilterButtons(filter) {
-  document.querySelectorAll('#filters button').forEach((button) => {
-    button.classList.toggle('active', button.textContent === filter);
-  });
-}
-
-export function renderIndex({ state, selected, filter, cats, titles, subs, onOpen }) {
-  const el = document.querySelector('#index-content');
-  if (!el) return;
-  el.replaceChildren();
-  if (state !== 'index') return;
-
-  const wrap = document.createElement('div');
-  wrap.className = 'gallery unified-gallery';
-  wrap.dataset.section=['writing','architecture','research','work'][selected];
-  wrap.dataset.phase = 'enter';
-
-  el.scrollTop=0;
-  document.querySelector('#category').scrollTop=0;
+function renderIndex(selected,onOpen){
+  const gallery=element('div','gallery');
+  gallery.dataset.section=(names[selected]||'Work').toLowerCase();
   for(const record of ORDER){
     if(selected!==3&&record.selected!==selected)continue;
-    const button=document.createElement('button');
-    button.className='work';
-    button.dataset.id=record.id;
-    const frame=document.createElement('div');
-    frame.className='frame';
-    if(record.cover)frame.append(pageImage(record.pages[0].art[0],wrap.childElementCount<2));
-    else{
+    const link=element('a','work');
+    link.href=projectPath(record);
+    link.dataset.id=record.id;
+    link.setAttribute('aria-label',record.title);
+    const first=record.pages[0];
+    const frame=element('div','frame');
+    if(record.cover){
+      frame.append(pageImage(first.art[0],gallery.childElementCount<2));
+    }else{
       frame.className='frame paper';
-      frame.textContent=clean(record.pages[0].copy[2][1]).match(/^[^.]+\./)[0];
+      frame.textContent=clean(first.copy[2][1]).match(/^[^.]+\./)[0];
     }
-    const foot=document.createElement('div'),title=document.createElement('span');
-    foot.className='caption';
-    title.textContent=record.title;
-    foot.append(title);
-    button.append(frame,foot);
-    button.onclick=()=>{detailOpener=button;onOpen(record)};
-    wrap.append(button);
+    const caption=element('div','caption',element('span','',record.title));
+    const years=first.copy.find(c=>c[0]==='m')?.[1].match(/\b\d{4}\b/g);
+    if(years)caption.append(element('small','',years.join('–')));
+    link.append(frame,caption);
+    link.onclick=e=>{
+      if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return;
+      e.preventDefault();
+      onOpen(record);
+    };
+    gallery.append(link);
   }
-  el.append(wrap);
-  if(!document.body.classList.contains('is-transitioning'))arrive(wrap);
+  $('#index-content').replaceChildren(gallery);
 }
 
-const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-function arrive(node,distance=18){
-  node.getAnimations().forEach(a=>a.cancel());
-  if(!reducedMotion.matches)node.animate([{transform:'translateY('+distance+'px)'},{transform:'translateY(0)'}],
-   {duration:410,easing:'cubic-bezier(.22,1,.36,1)'});
-}
 function clean(s){
-  return s.replace(/\u00ad\s*/g,'').replace(/\s+/g,' ').trim();
+  return s.replace(/\u00ad\s*/g,'').replace(/\s+/g,' ').trim()
+    .replace('T h e o il is e x t r a c te d , re f in e d , a n d','The oil is extracted, refined, and')
+    .replace('elec tricit y','electricity')
+    .replace('o f t h e i r o w n c l i c k s h a s','of their own clicks has');
 }
 function element(tag,cls,...children){
   const node=document.createElement(tag);
@@ -169,7 +64,7 @@ function pageImage([src,width,height],eager,alt=''){
       retry.replaceWith(img);
       img.src=src+'?retry='+Date.now();
     };
-    if(img.closest('button'))img.replaceWith(element('span','placeholder','Placeholder'));
+    if(img.closest('button,a'))img.replaceWith(element('span','placeholder','Placeholder'));
     else img.replaceWith(retry);
   };
   img.src=src;
@@ -181,28 +76,53 @@ export function renderSpread(page,index,title){
   const {key,copy,art,labels}=page;
   const section=element('section','folio');
   section.dataset.page=key;
-  const block=([type,value])=>element(({h:'h2',t:'h2',m:'div',n:'div'})[type]||'p','source-'+type,clean(value));
+  const block=([type,value])=>{
+    const credit=type==='m'&&/^(Instructor|Collaborator)/.test(value);
+    const text=credit?value.split('\n').map(clean).join('\n'):clean(value);
+    return element(({h:'h2',t:'h1',m:'div',n:'div'})[type]||'p','source-'+type,text);
+  };
   const prose=(list)=>element('div','prose',...list.map(block));
   const fig=(i,caption='')=>{
     const f=element('figure','art',pageImage(art[i],index===0,title+' · '+key+' / '+(i+1)));
     if(caption)f.append(element('figcaption','',clean(caption)));
     return f;
   };
-  const row=(...items)=>element('div','sequence cols-'+items.length,...items);
+  const row=(...items)=>{
+    const group=element('div','sequence cols-'+items.length,...items);
+    // Use the actual figure ratios to align parallel prints without cropping.
+    if(items.length>1&&items[0].className!=='prose'){
+      const columns=art.slice(0,items.length).map(([,w,h])=>(w/h).toFixed(5)+'fr');
+      group.style.setProperty('--columns',columns.join(' '));
+    }
+    return group;
+  };
   const panel=(i,list,cap='')=>element('div','study',fig(i,cap),prose(list));
   const pair=(a,b)=>element('div','duet',a,b);
   const body=copy.filter(c=>c[0]!=='c');
   const captions=copy.filter(c=>c[0]==='c').flatMap(c=>c[1].split('\n'));
   const add=(...nodes)=>section.append(...nodes);
   if(key==='22'){
-    add(element('div','essay',prose(copy.slice(0,4)),prose(copy.slice(4))));
+    const contents=element('div','contents',block(copy[4]));
+    for(let i=5;i<copy.length;i+=2){
+      const item=ORDER.find(r=>r.title.toLowerCase()===clean(copy[i][1]).toLowerCase());
+      const entry=element(item?'a':'div','entry',block(copy[i]),block(copy[i+1]));
+      if(item)entry.href=projectPath(item);
+      contents.append(entry);
+    }
+    add(element('div','essay',prose(copy.slice(0,4)),contents));
   }else if(copy[0]?.[0]==='n'){
-    const split=body.findIndex(c=>['h','p'].includes(c[0]));
-    const info=prose(split<0?body:body.slice(0,split));
-    if(key==='23')info.append(fig(1));
-    if(split>=0&&key!=='223')info.append(...body.slice(split).map(block));
-    add(element('div','opening',fig(0,captions[0]),info));
-    if(key==='223')add(prose(body.slice(split)));
+    const split=body.findIndex(c=>c[0]==='p'||c[0]==='h');
+    const meta=body.slice(0,split<0?body.length:split).filter(c=>c[0]==='m');
+    const info=element('header','project-info',
+      element('div','project-id',block(body[0]),block(meta[0])),
+      ...body.filter(c=>c[0]==='t'||c[0]==='s').map(block),
+      element('div','project-facts',
+        element('div','',...meta.slice(1,3).map(block)),
+        element('div','',...meta.slice(3).map(block))));
+    const opening=element('div','opening',fig(0,captions[0]),info);
+    add(opening);
+    if(key==='23')add(pair(fig(1),prose(body.slice(split))));
+    else if(split>=0)add(prose(body.slice(split)));
   }else if(key==='227'){
     const lines=copy[0][1].split('\n');
     add(block(['h',lines.slice(2).join(' ')]),
@@ -244,7 +164,8 @@ export function renderSpread(page,index,title){
       if(!groups.length||entry[0]==='h')groups.push([]);
       groups.at(-1).push(entry);
     }
-    add(prose(groups.shift()),fig(0),row(...groups.map(prose)));
+    add(prose(groups.shift()),fig(0));
+    if(groups.length)add(row(...groups.map(prose)));
   }else{
     if(body.length)add(prose(body));
     add(fig(0));
@@ -254,102 +175,107 @@ export function renderSpread(page,index,title){
   }
   return section;
 }
-export function showProjectDetail(record){
-  const card=document.querySelector('#detail-card'),plates=document.querySelector('#project-plates');
-  const heading=document.querySelector('#detail-title');
-  const next=document.querySelector('#dock-next');
-  const following=ORDER[(ORDER.findIndex(r=>r.id===record.id)+1)%ORDER.length];
+function renderDetail(record,onOpen){
+  const plates=$('#project-plates');
+  const spreads=record.pages.map((page,i)=>renderSpread(page,i,record.title));
+  if(!record.cover)spreads.unshift(element('h1','source-t',record.title));
+  plates.replaceChildren(...spreads);
+  const title=plates.querySelector('h1');
+  title.id='detail-title';
+  title.tabIndex=-1;
+  plates.querySelectorAll('.entry[href]').forEach(link=>{
+    const item=ORDER.find(r=>projectPath(r)===link.hash);
+    link.onclick=e=>{
+      if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return;
+      e.preventDefault();
+      onOpen(item);
+    };
+  });
+  const next=$('#dock-next');
+  const following=ORDER[(ORDER.indexOf(record)+1)%ORDER.length];
   next.title='Next project · '+following.title;
-  next.onclick=()=>openCase(following);
-  highlightModel(record.selected);
-  document.querySelector('#category').inert=true;
-  document.querySelector('#scene').inert=true;
-  card.inert=false;
-  card.hidden=false;
-  document.body.classList.add('detail-open');
-  heading.textContent=record.title;
-  document.title=record.title+' — Yuanlong Zhu';
-  plates.replaceChildren(...record.pages.map((page,i)=>renderSpread(page,i,record.title)));
+  next.onclick=()=>onOpen(following);
+}
+
+export function renderView(route,onOpen,{initial,keyboardNav,previous}){
+  const {state,selected,record}=route;
+  const home=state==='home';
+  const category=$('#category'),detail=$('#detail-card');
+  document.body.classList.toggle('home',home);
+  document.body.classList.toggle('index',!home);
+  document.body.classList.toggle('detail-open',!!record);
+  $('#home-labels').inert=!home;
+  $('#scene').inert=!home;
+  document.querySelectorAll('[data-dock]').forEach((button,i)=>{
+    if(i===selected&&!home)button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  });
+  document.title=home?'Yuanlong Zhu — '+names.join(', '):(record?.title||names[selected]||'Work')+' — Yuanlong Zhu';
+  // Retain the active sheet under the moving objects until they reach the desk.
+  category.inert=home||!!record;
+  detail.inert=home||!record;
+  if(home){
+    if(keyboardNav&&!initial){
+      const index=previous?.selected;
+      $(index<3?'[data-category="'+index+'"]':'#menu-toggle')?.focus({preventScroll:true});
+    }
+    return;
+  }
+  category.hidden=!!record;
+  detail.hidden=!record;
+  if(record){
+    renderDetail(record,onOpen);
+  }else{
+    $('#category-title').textContent=names[selected]||'Work';
+    $('#project-plates').replaceChildren();
+    renderIndex(selected,onOpen);
+  }
   restoreView();
-  heading.focus({preventScroll:true});
-  arrive(plates,24);
-}
-
-export function hideProjectDetail() {
-  const card = document.querySelector('#detail-card');
-  if (!card || card.hidden) return;
-  clearTimeout(detailEnterTimer);
-  document.querySelector('#category').inert=false;
-  document.querySelector('#scene').inert=false;
-  highlightModel(Number(document.querySelector('#category').dataset.group));
-  card.inert = true;
-  document.title=document.querySelector('#category-title').textContent+' — Yuanlong Zhu';
-  card.dataset.phase = 'exit';
-  document.body.classList.remove('detail-open');
-  if(detailOpener?.isConnected)detailOpener.focus({preventScroll:true});
-  else document.querySelector('.model-dock [aria-current],.work')?.focus({preventScroll:true});
-  detailOpener=null;
-  document.querySelector('#project-plates').replaceChildren();
-  card.hidden=true;
-  arrive(document.querySelector('#index-content'),-12);
-  card.dataset.phase='idle';
-}
-
-export function showInfo(title, text) {
-  const dialog = document.querySelector('#info');
-  const body = document.querySelector('#info-body');
-  if (!dialog || !body) return;
-
-  body.replaceChildren();
-  const heading = document.createElement('h2');
-  heading.textContent=title;
-  const paragraph = document.createElement('p');
-  paragraph.textContent = text;
-  if(title==='Contact'){
-    const link=document.createElement('a');link.href='https://'+text;link.textContent='LinkedIn';link.target='_blank';link.rel='noopener';paragraph.replaceChildren(link);
+  if(!initial){
+    if(record)$('#detail-title').focus({preventScroll:true});
+    else if(keyboardNav){
+      const link=previous?.record&&$('.work[data-id="'+previous.record.id+'"]');
+      (link||$('.model-dock [aria-current]')||$('.work'))?.focus({preventScroll:true});
+    }
   }
-  body.append(heading, paragraph);
-  if(title!=='Contact'){
-    const a=document.createElement('a');a.href='https://linkedin.com/in/yuanlongzhu';a.target='_blank';a.rel='noopener';a.textContent='LinkedIn';body.append(a);
-  }
-  dialog.showModal();
 }
 
-// Each history entry owns its scroll offset, including repeated visits to one project.
-let entry=0,serial=0;
+export function showInfo(){
+  const link=element('a','','LinkedIn');
+  link.href='https://linkedin.com/in/yuanlongzhu';
+  link.target='_blank';
+  link.rel='noopener';
+  const title=element('h2','','Yuanlong Zhu');
+  title.id='info-title';
+  $('#info-body').replaceChildren(title,element('p','','Design, writing and research, 2021–2023.'),link);
+  $('#info').showModal();
+}
+
+// Every history entry owns its offset, including repeated visits to the same item.
+let entry=null,serial=0,position=0;
 const viewKey=()=>globalThis.crypto?.randomUUID?.()??Date.now()+'-'+(++serial);
 const offsets=new Map();
+function activePanel(){
+  return $(document.body.classList.contains('detail-open')?'#detail-card':'#category');
+}
 export function rememberView(){
-  const detail=document.body.classList.contains('detail-open');
-  const container=document.querySelector(detail?'#detail-card':'#category');
-  if(entry&&!container.hidden)offsets.set(entry,container.scrollTop);
+  if(!entry||document.body.classList.contains('home'))return;
+  const panel=activePanel();
+  if(!panel.hidden)offsets.set(entry,panel.scrollTop);
 }
 export function activateEntry(){
-  if(!history.state?.viewId)history.replaceState({...history.state,viewId:viewKey()},'');
+  if(!history.state?.viewId)history.replaceState({...history.state,viewId:viewKey(),position},'');
   entry=history.state.viewId;
+  const last=position;
+  position=history.state.position??0;
+  return position<last;
 }
 export function pushView(data,url){
   const viewId=viewKey();
-  history.pushState({...data,viewId},'',url);
+  history.pushState({...data,viewId,position:++position},'',url);
   entry=viewId;
 }
 export function restoreView(){
-  const detail=document.body.classList.contains('detail-open');
-  const container=document.querySelector(detail?'#detail-card':'#category');
-  if(!container.hidden)container.scrollTo({top:offsets.get(entry)??history.state?.y??0,behavior:'instant'});
-}
-export function openCase(record){
-  const part=['writing','architecture','research'][record.selected];
-  const previous=document.body.classList.contains('detail-open');
-  rememberView();
-  const returnMode=previous?'detail':location.hash==='#work'?'work':'index';
-  pushView({caseId:record.id,returnMode},'#'+part+'/'+record.id);
-  showProjectDetail(record);
-}
-
-function highlightModel(index){
-  document.querySelectorAll('[data-dock]').forEach((node,i)=>{
-    if(i===index)node.setAttribute('aria-current','true');
-    else node.removeAttribute('aria-current');
-  });
+  const panel=activePanel();
+  if(!panel.hidden)panel.scrollTo({top:offsets.get(entry)??history.state?.y??0,behavior:'instant'});
 }
