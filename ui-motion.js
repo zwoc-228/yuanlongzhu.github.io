@@ -36,6 +36,15 @@ function keyframe({plane,radius},base){
     clipPath:'inset('+crop+' round '+radius/scale+'px)'
   };
 }
+function heading(panel,record){
+  if(!record?.paragraphs)return null;
+  const el=panel.querySelector('.work[data-id="'+record.id+'"] .row-title,.manuscript h1');
+  if(!el)return null;
+  const box=el.getBoundingClientRect();
+  const css=getComputedStyle(el);
+  if(box.top<parseFloat(getComputedStyle(panel).paddingTop)-1||box.bottom>innerHeight-84)return null;
+  return {el,x:box.left+box.width/2,y:box.top+box.height/2,size:parseFloat(css.fontSize)};
+}
 function cancel(){stopMotion?.()}
 
 export function changePage(previous,next,back,commit){
@@ -50,6 +59,7 @@ export function changePage(previous,next,back,commit){
   const target=document.querySelector(next.record?'#detail-card':'#category');
   const shared=!!previous.record!==!!next.record ? previous.record||next.record : null;
   const source=cover(old,shared||previous.record);
+  const startTitle=heading(old,shared);
   const sheet=document.createElement('div');
   sheet.className='page-surface leaving'+(previous.record?' reading-surface':'');
   sheet.inert=true;
@@ -67,6 +77,7 @@ export function changePage(previous,next,back,commit){
   commit();
 
   const dest=source?.img.naturalWidth&&shared&&cover(target,shared);
+  const endTitle=startTitle&&heading(target,shared);
   const incoming=previous.record&&next.record&&cover(target,next.record);
   const turn=source?.img.naturalWidth&&incoming&&
     Math.abs(source.plane.y-incoming.plane.y)<2&&Math.abs(source.plane.width-incoming.plane.width)<2&&
@@ -86,6 +97,7 @@ export function changePage(previous,next,back,commit){
     flight?.remove();
     sheet.remove();
     if(dest)dest.element.style.visibility='';
+    if(endTitle)endTitle.el.style.visibility='';
     stopMotion=null;
   };
   stopMotion=finish;
@@ -102,8 +114,23 @@ export function changePage(previous,next,back,commit){
   const duration=dest?155:128;
   animate(sheet,[{opacity:1},{opacity:0}],duration,0,'cubic-bezier(.4,0,.68,1)');
   animate(retired,[{transform:'none'},{transform:shift(-9)}],duration,0,'ease-in');
-  let last=animate(enter,[{opacity:0,translate:axis==='Y'?'0 '+sign*19+'px':sign*19+'px 0'},
-                         {opacity:1,translate:'0 0'}],dest?325:305,duration);
+  let last=animate(enter,[{opacity:0,translate:axis==='Y'?'0 '+sign*12+'px':sign*12+'px 0'},
+                         {opacity:1,translate:'0 0'}],endTitle?220:dest?325:305,endTitle?245:duration);
+  if(endTitle){
+    const size=Math.max(startTitle.size,endTitle.size);
+    flight=document.createElement('span');
+    flight.className='moving-title';
+    flight.lang=shared.lang;
+    flight.textContent=shared.title;
+    flight.setAttribute('aria-hidden','true');
+    Object.assign(flight.style,{left:'0',top:'0',fontSize:size+'px',letterSpacing:'.055em',paddingLeft:'.055em',lineHeight:'1.36'});
+    startTitle.el.style.visibility=endTitle.el.style.visibility='hidden';
+    main.append(flight);
+    const frames=[startTitle,endTitle].map(p=>({
+      transform:'translate('+p.x+'px,'+p.y+'px) translate(-50%,-50%) scale('+p.size/size+')'
+    }));
+    last=animate(flight,frames,470,0,'cubic-bezier(.33,.04,.16,1)');
+  }
   if(dest||turn){
     const width=dest?Math.max(source.plane.width,dest.plane.width):source.plane.width;
     flight=source.img.cloneNode();

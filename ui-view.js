@@ -8,29 +8,20 @@ function year(page){
 
 function readingRow(link,record,eager){
   const title=element('span','row-title',record.title);
-  if(record.paragraphs){
-    // Extract an unabridged opening sentence, without editing the manuscript.
-    const first=record.paragraphs[0].split(/(?<=[。！？])/u,1)[0];
-    link.lang=record.lang;
-    link.append(title,element('span','row-excerpt',first));
+  if(!record.cover){
+    if(record.lang)link.lang=record.lang;
+    link.append(title);
     return;
   }
   const page=record.pages[0];
-  if(!record.cover){
-    const first=clean(page.copy[2][1]).split(/(?<=\.) /,1)[0];
-    link.append(title,element('span','row-excerpt',first));
-    return;
-  }
-  const subtitle=page.copy.find(([type])=>type==='s')?.[1];
   const label=element('div','row-heading',title);
-  if(subtitle)label.append(element('span','row-subtitle',clean(subtitle)));
   const date=year(page);
   if(date)label.append(element('small','row-date',date));
   link.append(label,element('div','frame',pageImage(page.art[0],eager)));
 }
 
 export function renderIndex(selected,onOpen){
-  const gallery=element('div',selected===0||selected===2?'gallery register':'gallery');
+  const gallery=element('div',selected===0?'gallery register writings':selected===2?'gallery register research':'gallery');
   gallery.dataset.section=(names[selected]||'Work').toLowerCase();
   const readings=selected===3?element('div','gallery register'):gallery;
   for(const record of recordsFor(selected)){

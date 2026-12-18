@@ -77,7 +77,11 @@ console.log('PASS: 54 source pages, all text blocks and 81 ordered figure groups
      link.onclick({preventDefault(){}});
      assert.equal(opened,recordsFor(group)[i]);
      assert.equal(link.className.includes('reading-row'),opened.selected!==1);
-     if(opened.paragraphs)assert(opened.paragraphs[0].startsWith(link.children[1].children[0]));
+     if(opened.selected===0){
+       assert.equal(link.children.length,1);
+       assert.deepEqual(link.children[0].children,[opened.title]);
+     }
+     if(opened.selected===2)assert.deepEqual(link.children[0].children.map(n=>n.children[0]),[opened.title,'2022']);
    });
  }
  console.log('PASS: 5 Chinese manuscripts, 45 paragraphs, ordered reading links, archive and category layouts.');
