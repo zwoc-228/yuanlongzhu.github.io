@@ -155,41 +155,84 @@ console.log('PASS: rounded ink surfaces, uniform contour width and raised centra
 const mixed=createInkModels(true);
 const combined=mixed.groups.map(g=>new T.Group().add(g));
 const grounding=createContactShadows(combined);
-for(const t of [0,.5,1,.35,0]){
- mixed.update(t,2,1440,900);
+const eye=new T.PerspectiveCamera(27,1440/900,.1,200);
+eye.position.set(0,9.4,14.2);eye.lookAt(0,.45,0);eye.updateMatrixWorld();
+for(const t of [0,.5,.68,.85,1,.35,0]){
+ mixed.update(t,2,1440,900,eye);
  grounding.update(t);
  for(const [i,g] of mixed.groups.entries()){
   assert.equal(grounding.meshes[i].visible,t<1);
-  g.traverse(mesh=>{
-   if(!mesh.material?.isMeshPhysicalMaterial)return;
-   if(mesh.name==='Mist'){
-     assert.equal(mesh.children.length,0);
-     const shader={...T.ShaderLib.physical,uniforms:{}};
-     mesh.material.onBeforeCompile(shader);
-     assert(shader.fragmentShader.includes('distToCore')&&shader.fragmentShader.includes('equator'));
-     return;
-   }
-   if(i===1||mesh.name==='Cover'||mesh===mixed.groups[2].children[0]){
-     const dashed=mesh.children[1];
-     assert(dashed.isLineSegments&&dashed.material.depthFunc===T.GreaterDepth);
-     dashed.onBeforeRender();
-     if(t===1)assert.equal(dashed.material.opacity,0);
-   }
-   const shell=mesh.children[0];
-   assert.equal(shell.geometry,mesh.geometry);
-   assert(shell.material.transparent&&!shell.material.depthWrite);
-   assert(shell.material.uniforms.alpha.value<.65);
-   assert.equal(shell.material.visible,t<.91);
-   if(t===1||t===0)assert.equal(shell.material.uniforms.alpha.value,t===1?0:(i===1?.61:.45));
+  for(const mesh of g.children){
    const shader={...T.ShaderLib.physical,uniforms:{}};
    mesh.material.onBeforeCompile(shader);
-   assert(shader.fragmentShader.includes('rule*lineDetail'));
    assert(shader.uniforms.swatch.value.isColor);
    if(t===1||t===0)assert.equal(shader.uniforms.lineDetail.value,1-t);
-  });
+   if(mesh.name==='Mist'){
+     assert.equal(mesh.children.length,0);
+     assert(shader.fragmentShader.includes('distToCore')&&shader.fragmentShader.includes('equator'));
+     continue;
+   }
+   const contour=mesh.getObjectByName('Contour');
+   assert(contour.material.transparent&&!contour.material.depthWrite);
+   assert.equal(contour.visible,t<.82);
+   assert(contour.geometry.drawRange.count>0);
+   if(t===1||t===0)assert.equal(contour.material.uniforms.strength.value,1-t);
+   if(i===1||mesh.name==='Cover'||mesh===mixed.groups[2].children[0]){
+     const hidden=mesh.getObjectByName('Occluded');
+     assert.equal(hidden.visible,t<.64);
+     assert.equal(hidden.material.depthFunc,T.GreaterDepth);
+     if(i===2)assert.equal(hidden.geometry,contour.geometry);
+     if(i===1)assert.equal(hidden.geometry,mesh.getObjectByName('Ridge').geometry);
+   }
+  }
  }
 }
-for(const index of [0,1,2,-1])assert(advance(T,combined,false,index));
+
+// Check projected silhouette segments independently: cancel shared edges of
+// the front-facing triangles and compare the boundary with the actual stroke.
+function checkBoundary(mesh,camera){
+ const p=mesh.geometry.attributes.position;
+ const coords=attr=>Array.from({length:attr.count},(_,i)=>new T.Vector3().fromBufferAttribute(attr,i));
+ const key=v=>v.toArray().map(n=>Math.round(n*1e5)).join(',');
+ const edge=(a,b)=>[a,b].sort().join('/');
+ const vertices=coords(p),keys=vertices.map(key),surface=new Set(keys),boundary=new Set();
+ const screen=vertices.map(v=>v.applyMatrix4(mesh.matrixWorld).project(camera));
+ for(let k=0;k<p.count;k+=3){
+   const [a,b,c]=[screen[k],screen[k+1],screen[k+2]];
+   if(new T.Triangle(a,b,c).getNormal(new T.Vector3()).z<=0)continue;
+   for(let j=0;j<3;j++){
+     const pair=edge(keys[k+j],keys[k+(j+1)%3]);
+     if(!boundary.delete(pair))boundary.add(pair);
+   }
+ }
+ for(const line of mesh.children){
+   const g=line.geometry,points=coords(g.attributes.position).map(key);
+   for(const point of points)assert(surface.has(point),mesh.name+' off-surface stroke');
+   if(line.name!=='Contour')continue;
+   const indices=g.index.array;
+   for(let k=0;k<g.drawRange.count;k+=6){
+     assert(boundary.delete(edge(points[indices[k]],points[indices[k+2]])),mesh.name+' misplaced contour');
+   }
+   assert.equal(boundary.size,0,mesh.name+' incomplete contour');
+ }
+}
+for(const [width,height] of [[1440,900],[390,844]]){
+ combined.forEach((root,i)=>{
+   const f=HOME_TRANSFORMS[i],pose=homePose(i,width,height);
+   root.children[0].scale.set(f[2],f[3],f[5]);
+   root.position.set(pose.x,0,pose.z);root.rotation.y=pose.r;root.scale.setScalar(pose.s);
+   root.updateMatrixWorld(true);
+ });
+ fitStudioCamera(eye,width,height,combined.map(r=>new T.Box3().setFromObject(r.children[0])));
+ for(const index of [0,1,2,-1]){
+   assert(advance(T,combined,false,index));
+   mixed.update(0,1,width,height,eye);
+   for(const group of mixed.groups)for(const mesh of group.children){
+     if(mesh.name!=='Mist')checkBoundary(mesh,eye);
+   }
+ }
+}
+console.log('PASS: desktop and mobile contours exactly follow projected triangle boundaries at rest and on hover.');
 const acrylic=mixed.groups[1].getObjectByName('Steel');
 assert(advance(T,combined,false,1));
 assert.deepEqual(acrylic.userData.glint.toArray(),[.8,-.6]);

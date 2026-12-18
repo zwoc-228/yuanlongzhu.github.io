@@ -41,10 +41,11 @@ function drawFrame() {
   if (!renderer || !scene || !camera) return;
   // Every surface uses the same world matrices and camera for this frame.
   const moving=state==='index'||transition;
-  if(ink)ink.update(dockAmount,renderer.getPixelRatio());
+  const activeCamera=moving?planCamera:camera;
+  if(ink)ink.update(dockAmount,renderer.getPixelRatio(),innerWidth,innerHeight,activeCamera);
   if(contactShadows)syncContactShadows();
   renderer.setRenderTarget(null);
-  renderer.render(scene,moving?planCamera:camera);
+  renderer.render(scene,activeCamera);
   if (!moving) syncHomeLabelsToObjects();
 }
 

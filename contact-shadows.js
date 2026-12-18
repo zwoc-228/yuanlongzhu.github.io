@@ -20,17 +20,29 @@ export function createContactShadows(roots,reflection){
    uniforms:{invPlan:{value:inv},heights:{value:new Float32Array(parts.length)},rects:{value:rects},opacity:{value:i===1?.51:i===2?.35:.49}},
    vertexShader:`varying vec2 p;void main(){p=vec2(position.x,-position.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
    fragmentShader:`uniform mat4 invPlan[${layers.length}];uniform vec2 rects[${layers.length}];uniform float heights[${layers.length}];uniform float opacity;varying vec2 p;
-   void main(){float a=0.;
+   void main(){float a=0.,weight=0.;vec3 tint=vec3(0.);
     for(int j=0;j<${layers.length};j++){
      vec2 point=(invPlan[j]*vec4(p+vec2(${x.toFixed(6)},${z.toFixed(6)}),0.,1.).xzyw).xz;
      vec2 q=abs(point)-rects[j]+.05;
      float d=length(max(q,0.))+min(max(q.x,q.y),0.)-.05;
      float h=heights[j];
-     float tight=1.-smoothstep(-.06-h,.075+h,d);
-     float broad=1.-smoothstep(-.18-h,.34+h,d);
-     a=max(a,mix(tight,broad,.48)/(1.+h*4.));
+     // A tight contact and a separate penumbra from the large left softbox.
+     float tight=exp(-max(0.,d)/(.035+.57*h));
+     vec2 offset=point-vec2(.071,.035)*(1.+h);
+     vec2 spread=abs(offset)-rects[j]+.085;
+     float falloff=length(max(spread,0.))+min(max(spread.x,spread.y),0.)-.085;
+     float broad=1.-smoothstep(-.19-h,.35+h,falloff);
+     float layer=(.59*tight+.41*broad)/(1.+h*4.);
+     vec3 pigment=vec3(.083,.073,.068);
+     ${i===1?`
+       if(j==1)pigment=vec3(.042,.134,.266);
+       if(j==2){pigment=vec3(.32,.67,.76);layer*=.83;}
+     `:''}
+     tint+=layer*layer*pigment;
+     weight+=layer*layer;
+     a=max(a,layer);
     }
-    gl_FragColor=vec4(.065,.058,.054,a*opacity);}`});
+    gl_FragColor=vec4(tint/max(weight,.000001),a*opacity);}`});
   const mesh=new T.Mesh(new T.PlaneGeometry(width,depth),material);
   mesh.name='Studio contact';mesh.rotation.x=-Math.PI/2;mesh.position.set(x,-.013,z);mesh.renderOrder=-1;
   root.add(mesh);return mesh;
