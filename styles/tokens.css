@@ -1,16 +1,31 @@
+/* Optical sizing keeps the small navigation and large titles in the same family. */
+@font-face{
+  font-family:Newsreader;src:url('../assets/type/newsreader.woff2') format('woff2');
+  font-style:normal;font-weight:200 800;font-display:swap
+}
+@font-face{
+  font-family:Newsreader;src:url('../assets/type/newsreader-italic.woff2') format('woff2');
+  font-style:italic;font-weight:400;font-display:swap
+}
+@font-face{
+  font-family:"Portfolio Song";src:url('../assets/type/song-sc.woff2') format('woff2');
+  font-style:normal;font-weight:400;font-display:swap;
+  unicode-range:U+2014,U+2018-201D,U+3000-303F,U+3400-9FFF,U+FF00-FFEF
+}
 :root{
   color-scheme:light;
-  --type:"Helvetica Neue",Helvetica,Arial,sans-serif;
-  --ink:#1b1c1b;
-  --secondary:#626462;
+  --type:Newsreader,Georgia,"Times New Roman",serif;
+  --song:"Portfolio Song",Newsreader,"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC",SimSun,serif;
+  --ink:#20221f;
+  --secondary:#60605b;
   --rule:#d9dbd8;
   --paper:#fff;
-  --soft:#f4f5f4;
+  --soft:#f6f6f3;
   --gutter:clamp(18px,5.3vw,100px);
   --gap:clamp(18px,2.2vw,38px);
   --measure:1360px;
-  --label:clamp(13px,.96vw,15px);
-  --text:clamp(17px,1.28vw,20px);
+  --label:clamp(14px,1vw,16px);
+  --text:clamp(18px,1.38vw,21px);
   --subheading:clamp(23px,1.85vw,32px);
   --heading:clamp(30px,2.7vw,48px);
   --title:clamp(44px,4.35vw,74px);

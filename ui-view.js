@@ -1,35 +1,63 @@
-import {ORDER,names,projectPath} from './content-data.js';
+import {ORDER,names,projectPath,recordsFor,nextRecord} from './content-data.js';
 
 const $=selector=>document.querySelector(selector);
 
-function renderIndex(selected,onOpen){
-  const gallery=element('div','gallery');
+function year(page){
+  return page.copy.find(c=>c[0]==='m')?.[1].match(/\b\d{4}\b/g)?.join('–');
+}
+
+function readingRow(link,record,eager){
+  const title=element('span','row-title',record.title);
+  if(record.paragraphs){
+    // Extract an unabridged opening sentence, without editing the manuscript.
+    const first=record.paragraphs[0].split(/(?<=[。！？])/u,1)[0];
+    link.lang=record.lang;
+    link.append(title,element('span','row-excerpt',first));
+    return;
+  }
+  const page=record.pages[0];
+  if(!record.cover){
+    const first=clean(page.copy[2][1]).split(/(?<=\.) /,1)[0];
+    link.append(title,element('span','row-excerpt',first));
+    return;
+  }
+  const subtitle=page.copy.find(([type])=>type==='s')?.[1];
+  const label=element('div','row-heading',title);
+  if(subtitle)label.append(element('span','row-subtitle',clean(subtitle)));
+  const date=year(page);
+  if(date)label.append(element('small','row-date',date));
+  link.append(label,element('div','frame',pageImage(page.art[0],eager)));
+}
+
+export function renderIndex(selected,onOpen){
+  const gallery=element('div',selected===0||selected===2?'gallery register':'gallery');
   gallery.dataset.section=(names[selected]||'Work').toLowerCase();
-  for(const record of ORDER){
-    if(selected!==3&&record.selected!==selected)continue;
-    const link=element('a','work');
+  const readings=selected===3?element('div','gallery register'):gallery;
+  for(const record of recordsFor(selected)){
+    const row=record.selected!==1;
+    const link=element('a',row?'work reading-row':'work');
     link.href=projectPath(record);
     link.dataset.id=record.id;
     link.setAttribute('aria-label',record.title);
-    const first=record.pages[0];
-    const frame=element('div','frame');
-    if(record.cover){
-      frame.append(pageImage(first.art[0],gallery.childElementCount<2));
+    const eager=gallery.childElementCount<2;
+    if(row){
+      readingRow(link,record,eager);
     }else{
-      frame.className='frame paper';
-      frame.textContent=clean(first.copy[2][1]).match(/^[^.]+\./)[0];
+      const first=record.pages[0];
+      const frame=element('div','frame',pageImage(first.art[0],eager));
+      const caption=element('div','caption',element('span','',record.title));
+      const date=year(first);
+      if(date)caption.append(element('small','',date));
+      link.append(frame,caption);
     }
-    const caption=element('div','caption',element('span','',record.title));
-    const years=first.copy.find(c=>c[0]==='m')?.[1].match(/\b\d{4}\b/g);
-    if(years)caption.append(element('small','',years.join('–')));
-    link.append(frame,caption);
     link.onclick=e=>{
       if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return;
       e.preventDefault();
       onOpen(record);
     };
-    gallery.append(link);
+    (row?readings:gallery).append(link);
   }
+  if(readings!==gallery)gallery.append(readings);
   $('#index-content').replaceChildren(gallery);
 }
 
@@ -175,11 +203,22 @@ export function renderSpread(page,index,title){
   }
   return section;
 }
+export function renderManuscript(record){
+  const text=element('section','manuscript',element('h1','',record.title),
+    ...record.paragraphs.map(paragraph=>element('p','',paragraph)));
+  text.lang=record.lang;
+  return text;
+}
+
 function renderDetail(record,onOpen){
   const plates=$('#project-plates');
-  const spreads=record.pages.map((page,i)=>renderSpread(page,i,record.title));
-  if(!record.cover)spreads.unshift(element('h1','source-t',record.title));
-  plates.replaceChildren(...spreads);
+  if(record.paragraphs){
+    plates.replaceChildren(renderManuscript(record));
+  }else{
+    const spreads=record.pages.map((page,i)=>renderSpread(page,i,record.title));
+    if(!record.cover)spreads.unshift(element('h1','source-t',record.title));
+    plates.replaceChildren(...spreads);
+  }
   const title=plates.querySelector('h1');
   title.id='detail-title';
   title.tabIndex=-1;
@@ -192,8 +231,10 @@ function renderDetail(record,onOpen){
     };
   });
   const next=$('#dock-next');
-  const following=ORDER[(ORDER.indexOf(record)+1)%ORDER.length];
-  next.title='Next project · '+following.title;
+  const following=nextRecord(record);
+  const action=record.paragraphs?'Next text':'Next project';
+  next.title=action+' · '+following.title;
+  next.setAttribute('aria-label',action);
   next.onclick=()=>onOpen(following);
   if(following.cover&&!navigator.connection?.saveData){
     const preload=new Image();
@@ -246,14 +287,9 @@ export function renderView(route,onOpen,{initial,keyboardNav,previous}){
 }
 
 export function showInfo(){
-  const link=element('a','','LinkedIn');
-  link.href='https://linkedin.com/in/yuanlongzhu';
-  link.target='_blank';
-  link.rel='noopener';
-  const title=element('h2','','Yuanlong Zhu');
-  title.id='info-title';
-  $('#info-body').replaceChildren(title,element('p','','Design, writing and research, 2021–2023.'),link);
-  $('#info').showModal();
+  const dialog=$('#info');
+  dialog.showModal();
+  dialog.scrollTop=0;
 }
 
 // Every history entry owns its offset, including repeated visits to the same item.

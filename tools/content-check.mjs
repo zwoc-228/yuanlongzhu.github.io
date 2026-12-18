@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {ORDER,PORTFOLIO_ASSETS,names,indexPath,projectPath,resolveRoute} from '../content-data.js';
+import {ORDER,PORTFOLIO_ASSETS,names,indexPath,projectPath,resolveRoute,recordsFor,nextRecord} from '../content-data.js';
 assert.deepEqual(ORDER.map(r=>r.id),['information-relays','resource-paradox','reimagine-everydayness','preface','static-travel','reproduce-tradition','the-fusion','spectacle']);
 assert.deepEqual(ORDER.map(r=>r.pages.length),[9,10,9,1,6,7,7,5]);
 const keys=[...Array.from({length:28},(_,i)=>'F'+(i+2)),...Array.from({length:26},(_,i)=>'2'+(i+2))];
@@ -10,12 +10,15 @@ globalThis.matchMedia=()=>({matches:true});
 class Node {
  children=[];
  append(...nodes){this.children.push(...nodes)}
+ replaceChildren(...nodes){this.children=nodes}
+ get childElementCount(){return this.children.length}
+ setAttribute(key,value){this[key]=value}
  dataset={};
  style={setProperty(key,value){this[key]=value}};
 }
 globalThis.document={createElement:()=>new Node()};
 globalThis.Image=class extends Node {};
-const {renderSpread}=await import('../ui-view.js');
+const {renderSpread,renderManuscript,renderIndex}=await import('../ui-view.js');
 const compact=s=>s.replace(/\u00ad|\s/g,'');
 const chars=s=>[...compact(s)].sort().join('');
 assert.equal(PORTFOLIO_ASSETS.length,81);
@@ -43,6 +46,55 @@ for(const r of ORDER){
  }
 }
 console.log('PASS: 54 source pages, all text blocks and 81 ordered figure groups.');
+
+{
+ const archive=recordsFor(3);
+ assert.equal(archive.length,new Set(archive.map(r=>r.id)).size);
+ const listing=new Node();
+ document.querySelector=()=>listing;
+ const texts=recordsFor(0);
+ assert.deepEqual(texts.map(r=>r.title),['冷空气','终端','严禁戏水钓鱼','乌央乌央','山','Portfolio preface']);
+ const counts=[[8,1277],[9,1196],[14,1188],[9,1231],[5,1181]];
+ for(const [i,record] of texts.slice(0,-1).entries()){
+   const content=renderManuscript(record);
+   assert.equal(content.lang,'zh-Hans');
+   assert.deepEqual(content.children.map(n=>n.children[0]),[record.title,...record.paragraphs]);
+   assert.deepEqual([record.paragraphs.length,record.paragraphs.join('').length],counts[i]);
+   assert.equal(nextRecord(record),texts[i+1]);
+ }
+ assert.equal(texts[2].paragraphs[8],'一串标语。');
+ for(const [index,r] of archive.entries()){
+   assert.equal(resolveRoute(projectPath(r)).record,r);
+   assert.equal(nextRecord(r),archive[(index+1)%archive.length]);
+ }
+ for(const group of [0,1,2,3]){
+   let opened;
+   renderIndex(group,record=>{opened=record});
+   const root=listing.children[0];
+   const links=root.children.flatMap(node=>node.href?[node]:node.children);
+   assert.deepEqual(links.map(link=>link.href),recordsFor(group).map(projectPath));
+   links.forEach((link,i)=>{
+     link.onclick({preventDefault(){}});
+     assert.equal(opened,recordsFor(group)[i]);
+     assert.equal(link.className.includes('reading-row'),opened.selected!==1);
+     if(opened.paragraphs)assert(opened.paragraphs[0].startsWith(link.children[1].children[0]));
+   });
+ }
+ console.log('PASS: 5 Chinese manuscripts, 45 paragraphs, ordered reading links, archive and category layouts.');
+}
+
+{
+ const html=fs.readFileSync('index.html','utf8');
+ const style=fs.readFileSync('styles/tokens.css','utf8');
+ assert.match(html,/be\.uw\.edu\/academics\/phd\/student-profiles\/#zhu/);
+ assert.match(html,/University of Washington/);
+ assert.doesNotMatch(style,/sans-serif/);
+ for(const name of ['newsreader','newsreader-italic','song-sc']){
+   assert(style.includes(name+'.woff2'));
+   assert.equal(fs.readFileSync('assets/type/'+name+'.woff2').toString('ascii',0,4),'wOF2');
+ }
+ console.log('PASS: local serif fonts and official university profile link.');
+}
 
 // Simulate list -> project -> next project, back twice, forward once.
 const {activateEntry,pushView,rememberView,restoreView}=await import('../ui-view.js');
@@ -90,7 +142,7 @@ assert.equal(resolveRoute('#home').state,'home');
 console.log('PASS: all project, category and previous Architecture links.');
 
 const {imagePlane}=await import('../ui-motion.js');
-for(const [width,height] of [[654,480],[325,267],[400,566],[315,250]]){
+for(const [width,height] of [[654,480],[325,267],[400,566],[315,250],[242,132],[86,158]]){
   for(const ratio of [.707,1.28])for(const zoom of [1,1.033]){
     const rect={left:25,top:176,width,height};
     const {x,y,width:w,clip:[top,right,bottom,left]}=imagePlane(rect,ratio,.5,.73,zoom);

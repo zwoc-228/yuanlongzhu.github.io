@@ -1,4 +1,5 @@
 import {stories} from './story-data.js';
+import {essays} from './essays.js';
 function project(id,title,prefix,start,end){
  const pages=Array.from({length:end-start+1},(_,i)=>{
   const key=prefix+(start+i);
@@ -22,6 +23,21 @@ export const ORDER=[1,0,2].flatMap(selected=>PROJECT_RECORDS[selected].map((r,in
 ORDER.splice(3,0,...ORDER.splice(6,1));
 export const PORTFOLIO_ASSETS=ORDER.flatMap(r=>r.pages.flatMap(p=>p.art.map(a=>a[0])));
 
+// Keep the original portfolio page sequence independent of the manuscripts.
+const manuscripts=essays.map((essay,index)=>({...essay,lang:'zh-Hans',selected:0,index:index+1}));
+const sections=[
+  [...manuscripts,...ORDER.filter(item=>item.selected===0)],
+  ORDER.filter(item=>item.selected===1),
+  ORDER.filter(item=>item.selected===2)
+];
+const archive=[...sections[1],...sections[0],...sections[2]];
+export function recordsFor(selected){
+  return sections[selected]??archive;
+}
+export function nextRecord(record){
+  return archive[(archive.indexOf(record)+1)%archive.length];
+}
+
 const oldProjects = new Map([
   ['lagging-dam','information-relays'], ['atmosphere','information-relays'],
   ['echoes-of-history','reimagine-everydayness'], ['edited-narrative','reimagine-everydayness'],
@@ -39,7 +55,7 @@ export function resolveRoute(hash){
   const [part,id]=hash.slice(1).toLowerCase().split('/');
   const group=part==='architecture'?'design':part;
   const selected=names.findIndex(name=>name.toLowerCase()===group);
-  const record=ORDER.find(r=>r.id===(oldProjects.get(id)??id));
+  const record=archive.find(r=>r.id===(oldProjects.get(id)??id));
   if(record&&(selected>=0||part==='work')){
     return {state:'index',selected:record.selected,record,path:projectPath(record)};
   }
