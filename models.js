@@ -2,7 +2,7 @@ import * as T from './assets/three.module.js';
 import {finish,surface,block} from './craft.js';
 
 // A single continuous cover wraps the page block.
-function notebook(){
+export function notebook(){
  const g=new T.Group();
  const outline=new T.Shape();
  outline.moveTo(1.21,.003);
@@ -43,7 +43,7 @@ function massing(){
  return g;
 }
 
-function studies(){
+export function studies(){
  const g=new T.Group();
  const lower=block(g,'Sheet',finish(0xe1e6eb),2.44,.041,3.16,-.09,.002,-.09,.011);
  const upper=block(g,'Sheet',finish(0xffffff),2.44,.026,3.16,.09,.045,.09,.01);

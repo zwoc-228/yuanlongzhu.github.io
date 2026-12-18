@@ -1,3 +1,4 @@
+import {notebook,studies} from './models.js';
 import {finish,surface} from './craft.js';
 import * as T from './assets/three.module.js';
 import {RoundedBoxGeometry} from './assets/RoundedBoxGeometry.js';
@@ -104,26 +105,30 @@ function faceMaterial(color,w,h,d,r,kind,detail){
 
 // Preserve physical lighting and add construction lines in display space.
 // The line opacity is independent of exposure and the underlying material.
-function renderedPart(group,name,geo,x,y,z,detail,fold,radius){
+function renderedBlock(group,name,geo,x,y,z,detail,radius){
  const [color,kind]={
-   Board:[0xff5800,'board'],Cover:[0xff5800,'board'],Spine:[0xf95400,'board'],
-   Pages:[0xf5f0e6,'pages'],Chalk:[0xeee8dd,'mineral'],Steel:[0x324d70,'steel'],
-   Mist:[0x7ab8c3,'opal'],Silver:[0xb8bdc2,'silver'],Sheet:[fold?0xffffff:0xe1e6eb,'paper']
+   Chalk:[0xeee8dd,'mineral'],Steel:[0x324d70,'steel'],
+   Mist:[0x7ab8c3,'opal'],Silver:[0xb8bdc2,'silver']
  }[name];
  const m=finish(color,kind,kind==='opal'?.84:1);
  m.depthWrite=true;
  const mesh=surface(group,name,geo,m,x,y,z);
- mesh.userData.grounded=group.name==='mass'||name==='Board'||name==='Sheet';
+ mesh.userData.grounded=true;
  if(kind==='opal')mesh.renderOrder=2;
+ return shade(mesh,detail,radius);
+}
+
+function shade(mesh,detail,radius,upper=false){
+ const {material:m,geometry:geo,name}=mesh;
  const base=m.onBeforeCompile;
  const half=geo.boundingBox.max.clone();
  // Navigation uses opaque swatches so the two pale sheets remain distinct.
  const swatch={
-   Cover:0xff7325,Board:0xff7325,Spine:0xff7325,Pages:0xff7325,
+   Cover:0xff7325,Pages:0xff7325,
    Chalk:0xe5dfd4,Steel:0x354e70,Mist:0xa5cdd5,Silver:0xb6bcc3,
-   Sheet:fold?0xe4e7ea:0xbec6ce
+   Sheet:upper?0xe4e7ea:0xbec6ce
  }[name];
- m.customProgramCacheKey=()=>name+'-rendered-'+fold;
+ m.customProgramCacheKey=()=>name+'-rendered-'+upper;
  m.onBeforeCompile=shader=>{
    base(shader);
    shader.uniforms.lineDetail=detail;
@@ -146,15 +151,6 @@ function renderedPart(group,name,geo,x,y,z,detail,fold,radius){
          rule=.29*penStroke(contour+.040)*plane;
          rule+=.16*penStroke(localP.y-extent.y+.097)*(1.-plane);
        `:''}
-       ${name==='Cover'?`
-         rule=.22*penStroke(localP.x+1.035)*plane;
-         rule+=.13*penStroke(contour+.037)*plane;
-       `:''}
-       ${fold?`
-         float crease=extent.x+extent.z-localP.x-localP.z-.235;
-         rule=.34*penStroke(crease);
-         gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.79,.84,.88),.69*lineDetail*(1.-smoothstep(-.01,.01,crease)));
-       `:''}
        gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.085,.135,.19),rule*lineDetail);
        gl_FragColor=mix(vec4(swatch,1.),gl_FragColor,lineDetail);
      }
@@ -166,44 +162,55 @@ function renderedPart(group,name,geo,x,y,z,detail,fold,radius){
 export function createInkModels(hybrid=false){
  const pixel={value:new T.Vector2()},detail={value:1};
  const outline=silhouette(pixel,hybrid);
- const book=new T.Group(),blocks=new T.Group(),sheets=new T.Group();
+ const book=hybrid?notebook():new T.Group(),blocks=new T.Group(),sheets=hybrid?studies():new T.Group();
+ const fine=hybrid?silhouette(pixel,true):null;
+ function trace(mesh,material){
+   const shell=new T.Mesh(mesh.geometry,material);
+   if(hybrid)shell.renderOrder=3;
+   shell.raycast=()=>{};
+   mesh.add(shell);
+ }
  blocks.name="mass";
  function part(group,name,color,w,h,d,x,y,z,r,kind=0){
    if(hybrid)r*=.55;
    const geometry=rounded(w,h,d,r);
-   const mesh=hybrid?renderedPart(group,name,geometry,x,y+h/2,z,detail,kind===7,r):new T.Mesh(geometry,faceMaterial(color,w,h,d,r,kind,detail));
+   const mesh=hybrid?renderedBlock(group,name,geometry,x,y+h/2,z,detail,r):new T.Mesh(geometry,faceMaterial(color,w,h,d,r,kind,detail));
    mesh.name=name;
    mesh.position.set(x,y+h/2,z);
-   const shell=new T.Mesh(geometry,outline);
-   if(hybrid)shell.renderOrder=3;
-   shell.raycast=()=>{};
-   mesh.add(shell);
+   trace(mesh,outline);
    if(!hybrid)group.add(mesh);
    return mesh;
  }
- part(book,'Board',0xff6410,2.42,.035,3.24,0,0,0,.114);
- part(book,'Pages',0xfffbf2,2.29,.239,3.136,-.012,.043,0,.082,2);
- part(book,'Spine',0xff6414,.126,.30,3.224,-1.152,.008,0,.061);
- const cover=part(book,'Cover',0xff6713,2.42,.035,3.24,0,.282,0,.114,1);
- const hinge=new T.Group();
- hinge.position.set(-1.15,.3,0);
- book.add(hinge);
- hinge.add(cover);
- cover.position.sub(hinge.position);
- book.userData.hinge=hinge;
+ if(hybrid){
+   // Share the studio book and loose leaves, including their moving surfaces.
+   book.children.forEach(m=>trace(shade(m,detail,.006),fine));
+   sheets.children.forEach((m,i)=>trace(shade(m,detail,.01,i===1),fine));
+ }else{
+   part(book,'Board',0xff6410,2.42,.035,3.24,0,0,0,.114);
+   part(book,'Pages',0xfffbf2,2.29,.239,3.136,-.012,.043,0,.082,2);
+   part(book,'Spine',0xff6414,.126,.30,3.224,-1.152,.008,0,.061);
+   const cover=part(book,'Cover',0xff6713,2.42,.035,3.24,0,.282,0,.114,1);
+   const hinge=new T.Group();
+   hinge.position.set(-1.15,.3,0);
+   book.add(hinge);
+   hinge.add(cover);
+   cover.position.sub(hinge.position);
+   book.userData.hinge=hinge;
+   part(sheets,'Sheet',0xe3ebf2,2.44,.012,3.16,-.09,.002,-.09,.055).rotation.y=-.042;
+   part(sheets,'Sheet',0xffffff,2.44,.012,3.16,.09,.034,.09,.055,7).rotation.y=.042;
+ }
  part(blocks,'Chalk',0xfff7e9,1.09,1.32,1.39,-.665,.002,-.895,.084,3);
  part(blocks,'Steel',0x335683,1.09,.955,1.39,-.665,.002,.895,.084,4);
  part(blocks,'Mist',0xa4dce4,1.09,.67,1.39,.665,.002,-.895,.084,5);
  part(blocks,'Silver',0xced5db,1.09,.30,1.39,.665,.002,.895,.084,6);
- part(sheets,'Sheet',0xe3ebf2,2.44,.012,3.16,-.09,.002,-.09,.055).rotation.y=-.042;
- part(sheets,'Sheet',0xffffff,2.44,.012,3.16,.09,.034,.09,.055,7).rotation.y=.042;
  const groups=[book,blocks,sheets];
  return {groups,update(amount,dpr,width=innerWidth,height=innerHeight){
    const span=2*(hybrid?1.16-.52*amount:1.38-.64*amount);
    if(hybrid){
      const line=1-T.MathUtils.smoothstep(amount,.32,.91);
      outline.uniforms.alpha.value=.43*line;
-     outline.visible=line>0;
+     fine.uniforms.alpha.value=.23*line;
+     fine.visible=outline.visible=line>0;
    }
    pixel.value.set(span/width,span/height);
    detail.value=1-T.MathUtils.smoothstep(amount,.5,.96);

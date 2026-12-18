@@ -167,7 +167,7 @@ for(const t of [0,.5,1,.35,0]){
    assert(shell.material.transparent&&!shell.material.depthWrite);
    assert(shell.material.uniforms.alpha.value<.5);
    assert.equal(shell.material.visible,t<.91);
-   if(t===1||t===0)assert.equal(shell.material.uniforms.alpha.value,t===1?0:.43);
+   if(t===1||t===0)assert.equal(shell.material.uniforms.alpha.value,t===1?0:(i===1?.43:.23));
    const shader={...T.ShaderLib.physical,uniforms:{}};
    mesh.material.onBeforeCompile(shader);
    assert(shader.fragmentShader.includes('rule*lineDetail'));
@@ -178,3 +178,16 @@ for(const t of [0,.5,1,.35,0]){
 }
 for(const index of [0,1,2,-1])assert(advance(T,combined,false,index));
 console.log('PASS: shaded contours share model geometry and contact shadows.');
+const original=createModels();
+for(const i of [0,2]){
+ const current=mixed.groups[i];
+ assert.equal(current.children.length,original[i].children.length);
+ current.children.forEach((mesh,j)=>{
+  const ref=original[i].children[j];
+  assert.equal(mesh.name,ref.name);
+  assert(mesh.position.distanceTo(ref.position)<1e-6);
+  assert(mesh.geometry.attributes.position.array.every((v,k)=>Math.abs(v-ref.geometry.attributes.position.array[k])<1e-6));
+  assert.equal(mesh.material.color.getHex(),ref.material.color.getHex());
+ });
+}
+console.log('PASS: studio and hybrid book and paper geometry match after interaction.');
