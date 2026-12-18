@@ -136,6 +136,11 @@ function updateLift(dt){
    }
    if(index===1){
      const block=m.children[0].getObjectByName('Steel');
+     const glint=block.userData.glint;
+     if(glint){
+       follow(glint,'x',1,over?aimX:0,18);
+       follow(glint,'y',2,over?aimY:0,18);
+     }
      block.userData.baseY??=block.position.y;
      follow(block.position,'y',0,block.userData.baseY+(over?.165:0),14);
      continue;
@@ -403,6 +408,9 @@ function bindUI() {
     b.addEventListener('pointerenter',e=>{
       pick();
       if(!transition&&state==='home'&&pointerHover.matches&&e.pointerType!=='touch')hoverModel(i);
+    });
+    b.addEventListener('pointermove',e=>{
+      if(i===1&&!transition&&state==='home'&&pointerHover.matches&&e.pointerType!=='touch')hoverModel(i,e);
     });
     b.addEventListener('pointerleave',()=>hoverModel(-1));
     b.addEventListener('focus',pick);

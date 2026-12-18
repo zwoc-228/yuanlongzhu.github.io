@@ -162,12 +162,25 @@ for(const t of [0,.5,1,.35,0]){
   assert.equal(grounding.meshes[i].visible,t<1);
   g.traverse(mesh=>{
    if(!mesh.material?.isMeshPhysicalMaterial)return;
+   if(mesh.name==='Mist'){
+     assert.equal(mesh.children.length,0);
+     const shader={...T.ShaderLib.physical,uniforms:{}};
+     mesh.material.onBeforeCompile(shader);
+     assert(shader.fragmentShader.includes('distToCore')&&shader.fragmentShader.includes('equator'));
+     return;
+   }
+   if(i===1||mesh.name==='Cover'||mesh===mixed.groups[2].children[0]){
+     const dashed=mesh.children[1];
+     assert(dashed.isLineSegments&&dashed.material.depthFunc===T.GreaterDepth);
+     dashed.onBeforeRender();
+     if(t===1)assert.equal(dashed.material.opacity,0);
+   }
    const shell=mesh.children[0];
    assert.equal(shell.geometry,mesh.geometry);
    assert(shell.material.transparent&&!shell.material.depthWrite);
-   assert(shell.material.uniforms.alpha.value<.5);
+   assert(shell.material.uniforms.alpha.value<.65);
    assert.equal(shell.material.visible,t<.91);
-   if(t===1||t===0)assert.equal(shell.material.uniforms.alpha.value,t===1?0:(i===1?.43:.23));
+   if(t===1||t===0)assert.equal(shell.material.uniforms.alpha.value,t===1?0:(i===1?.61:.45));
    const shader={...T.ShaderLib.physical,uniforms:{}};
    mesh.material.onBeforeCompile(shader);
    assert(shader.fragmentShader.includes('rule*lineDetail'));

@@ -103,6 +103,73 @@ function faceMaterial(color,w,h,d,r,kind,detail){
  });
 }
 
+// Use the actual depth buffer, including other objects and the lifted cover.
+// Only the lower board and lower leaf need hidden plan edges.
+function hiddenEdges(mesh,detail){
+ const box=mesh.geometry.boundingBox, {min,max}=box;
+ const edges=[], points=[];
+ const solid=['Chalk','Silver','Steel'].includes(mesh.name);
+ for(const y of solid?[min.y,max.y]:[mesh.name==='Cover'?min.y:max.y]){
+   const corners=[[min.x,y,min.z],[max.x,y,min.z],[max.x,y,max.z],[min.x,y,max.z]];
+   for(let i=0;i<4;i++){
+     edges.push([corners[i],corners[(i+1)%4]]);
+     if(solid&&y===min.y)edges.push([corners[i],[corners[i][0],max.y,corners[i][2]]]);
+   }
+ }
+ for(const [a,b] of edges){
+   const start=new T.Vector3(...a),end=new T.Vector3(...b);
+   const inset=(solid?.047:.018)/start.distanceTo(end);
+   points.push(start.clone().lerp(end,inset),end.clone().lerp(start,inset));
+ }
+ const geometry=new T.BufferGeometry().setFromPoints(points);
+ const mat=new T.LineDashedMaterial({color:0x888b90,transparent:true,depthWrite:false,
+   depthFunc:T.GreaterDepth,toneMapped:false,dashSize:.046,gapSize:.032});
+ const line=new T.LineSegments(geometry,mat);
+ line.computeLineDistances();
+ line.renderOrder=4;
+ line.raycast=()=>{};
+ line.onBeforeRender=()=>{mat.opacity=.72*detail.value;};
+ mesh.add(line);
+}
+
+// Local coordinates keep chips and pores fixed to the material as it moves.
+const aggregateGLSL=`
+ float seed2(vec2 v){
+   vec3 t=fract(v.xyx*vec3(.1031,.1030,.0973));
+   t+=dot(t,t.yzx+33.33);
+   return fract((t.x+t.y)*t.z);
+ }
+ float mottling(vec2 p){
+   vec2 i=floor(p), f=fract(p);
+   f=f*f*(3.-2.*f);
+   return mix(mix(seed2(i),seed2(i+vec2(1,0)),f.x),
+              mix(seed2(i+vec2(0,1)),seed2(i+1.),f.x),f.y)-.5;
+ }
+ float chips(vec2 p,float density){
+   vec2 i=floor(p);
+   float r=seed2(i),s=seed2(i+18.);
+   vec2 q=fract(p)-.5-.36*(vec2(r,s)-.5);
+   q=mat2(cos(6.*r),sin(6.*r),-sin(6.*r),cos(6.*r))*q;
+   float d=max(abs(q.x)*(.8+s),max(abs(q.y),abs(q.x+.73*q.y)*.83));
+   float a=.065+.17*seed2(i+39.);
+   return step(r,density)*(1.-smoothstep(a-.04,a+.05,d))*(s-.65);
+ }`;
+
+function finishLight(name){
+ if(name==='Steel')return `
+   vec2 delta=(localP.xz-vec2(-.14,.07)-glint*vec2(.46,.58));
+   delta.x+=.33*delta.y;
+   float spot=exp(-dot(delta*vec2(4.,6.),delta*vec2(4.,6.)));
+   outgoingLight+=vec3(.84,.92,1.)*(.16*spot*planeTop+.046*edge);
+ `;
+ if(name==='Mist')return `
+   float distToCore=length(cross(localP,normalize(localP-localEye)));
+   outgoingLight+=vec3(.69,.93,1.)*(.78*exp(-10.*distToCore*distToCore)
+      +.76*exp(-35.*distToCore*distToCore));
+ `;
+ return '';
+}
+
 // Preserve physical lighting and add construction lines in display space.
 // The line opacity is independent of exposure and the underlying material.
 function renderedBlock(group,name,geo,x,y,z,detail,radius){
@@ -111,6 +178,8 @@ function renderedBlock(group,name,geo,x,y,z,detail,radius){
    Mist:[0x7ab8c3,'opal'],Silver:[0xb8bdc2,'silver']
  }[name];
  const m=finish(color,kind,kind==='opal'?.84:1);
+ if(name==='Steel')Object.assign(m,{metalness:0,roughness:.21,clearcoat:.78,clearcoatRoughness:.16,ior:1.49});
+ if(name==='Silver')Object.assign(m,{metalness:0,roughness:.91,clearcoat:0});
  m.depthWrite=true;
  const mesh=surface(group,name,geo,m,x,y,z);
  mesh.userData.grounded=true;
@@ -121,6 +190,8 @@ function renderedBlock(group,name,geo,x,y,z,detail,radius){
 function shade(mesh,detail,radius,upper=false){
  const {material:m,geometry:geo,name}=mesh;
  const base=m.onBeforeCompile;
+ const stone=name==='Chalk'||name==='Silver';
+ if(name==='Steel')mesh.userData.glint=new T.Vector2();
  const half=geo.boundingBox.max.clone();
  // Navigation uses opaque swatches so the two pale sheets remain distinct.
  const swatch={
@@ -134,7 +205,23 @@ function shade(mesh,detail,radius,upper=false){
    shader.uniforms.lineDetail=detail;
    shader.uniforms.swatch={value:new T.Color(swatch).convertLinearToSRGB()};
    shader.uniforms.extent={value:half};
+   if(name==='Steel')shader.uniforms.glint={value:mesh.userData.glint};
+   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+     float planeTop=smoothstep(.42,.91,vColor.g);
+     ${finishLight(name)}
+     ${stone?`
+       vec2 uvStone=localP.xz+localP.y*vec2(.81,1.);
+       float grainFade=1.-smoothstep(.014,.035,length(fwidth(uvStone)));
+       float fleck=${name==='Chalk'?
+         'chips(uvStone*11.,.78)*.85+chips(uvStone*29.,.73)*.63+grain*.07':
+         'chips(uvStone*24.,.34)*.68+grain*.25+.20*mottling(uvStone*42.)'};
+       outgoingLight*=1.+grainFade*fleck+${name==='Chalk'?'.05':'.21'}*mottling(uvStone*6.);
+     `:''}
+     #include <opaque_fragment>`);
+
    shader.fragmentShader=`
+     ${stone?aggregateGLSL:''}
+     uniform vec2 glint;
      uniform float lineDetail;
      uniform vec3 extent,swatch;
      float penStroke(float d){
@@ -143,15 +230,23 @@ function shade(mesh,detail,radius,upper=false){
    `+shader.fragmentShader.replace('#include <colorspace_fragment>',`
      #include <colorspace_fragment>
      {
-       vec2 q=abs(localP.xz)-extent.xz+${radius};
-       float contour=length(max(q,0.))+min(max(q.x,q.y),0.)-${radius};
        float rule=0.;
-       float plane=smoothstep(.42,.91,vColor.g);
-       ${['Chalk','Steel','Mist','Silver'].includes(name)?`
-         rule=.29*penStroke(contour+.040)*plane;
-         rule+=.16*penStroke(localP.y-extent.y+.097)*(1.-plane);
+       ${stone||name==='Steel'?`
+         rule=.48*penStroke(localP.y-extent.y+.025)*(1.-smoothstep(.55,.98,vColor.g));
        `:''}
        gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.085,.135,.19),rule*lineDetail);
+       ${name==='Mist'?`
+         // Project the sphere through both glass faces with the same view ray.
+         vec3 eye=normalize(localEye);
+         vec3 axis=normalize(cross(eye,vec3(1.,0.,0.)));
+         vec3 closest=localP-ray*dot(ray,localP);
+         vec2 uv=vec2(dot(closest,cross(axis,eye)),dot(closest,axis));
+         float phase=atan(uv.y,uv.x)*3.183099;
+         float ring=penStroke(length(uv)-.247)*smoothstep(-.24,.24,cos(phase*6.283185));
+         float equator=penStroke(length(uv*vec2(1.,2.35))-.247)
+           *smoothstep(-.24,.24,cos(atan(uv.y*2.35,uv.x)*16.));
+         gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.29,.39,.42),(.76*ring+.48*equator)*lineDetail);
+       `:''}
        gl_FragColor=mix(vec4(swatch,1.),gl_FragColor,lineDetail);
      }
    `);
@@ -177,7 +272,8 @@ export function createInkModels(hybrid=false){
    const mesh=hybrid?renderedBlock(group,name,geometry,x,y+h/2,z,detail,r):new T.Mesh(geometry,faceMaterial(color,w,h,d,r,kind,detail));
    mesh.name=name;
    mesh.position.set(x,y+h/2,z);
-   trace(mesh,outline);
+   if(!hybrid||name!=='Mist')trace(mesh,outline);
+   if(hybrid&&name!=='Mist')hiddenEdges(mesh,detail);
    if(!hybrid)group.add(mesh);
    return mesh;
  }
@@ -185,6 +281,8 @@ export function createInkModels(hybrid=false){
    // Share the studio book and loose leaves, including their moving surfaces.
    book.children.forEach(m=>trace(shade(m,detail,.006),fine));
    sheets.children.forEach((m,i)=>trace(shade(m,detail,.01,i===1),fine));
+   hiddenEdges(book.getObjectByName('Cover'),detail);
+   hiddenEdges(sheets.children[0],detail);
  }else{
    part(book,'Board',0xff6410,2.42,.035,3.24,0,0,0,.114);
    part(book,'Pages',0xfffbf2,2.29,.239,3.136,-.012,.043,0,.082,2);
@@ -205,11 +303,11 @@ export function createInkModels(hybrid=false){
  part(blocks,'Silver',0xced5db,1.09,.30,1.39,.665,.002,.895,.084,6);
  const groups=[book,blocks,sheets];
  return {groups,update(amount,dpr,width=innerWidth,height=innerHeight){
-   const span=2*(hybrid?1.16-.52*amount:1.38-.64*amount);
+   const span=2*(hybrid?1.36-.72*amount:1.38-.64*amount);
    if(hybrid){
      const line=1-T.MathUtils.smoothstep(amount,.32,.91);
-     outline.uniforms.alpha.value=.43*line;
-     fine.uniforms.alpha.value=.23*line;
+     outline.uniforms.alpha.value=.61*line;
+     fine.uniforms.alpha.value=.45*line;
      fine.visible=outline.visible=line>0;
    }
    pixel.value.set(span/width,span/height);
