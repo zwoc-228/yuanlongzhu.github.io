@@ -77,18 +77,31 @@ function syncHomeLabelsToObjects() {
 
 function syncContactShadows(){contactShadows?.update(dockAmount);}
 
-let aimX=0,aimY=0;
+let aimX=0,aimY=0,hoveredBlock=null;
+const blockHits=[];
+function blockAtPointer(event){
+ const parts=models[1].children[0].children;
+ pointer.set(event.clientX/innerWidth*2-1,1-event.clientY/innerHeight*2);
+ raycaster.setFromCamera(pointer,camera);
+ // Only the four solid meshes participate. Pick the frontmost face even
+ // where one piece partially hides another. Keep the old footprint active
+ // if the hovered piece has moved up from under a stationary pointer.
+ blockHits.length=0;
+ raycaster.intersectObjects(parts,false,blockHits);
+ if(blockHits.length)return blockHits[0].object;
+ if(hoveredBlock&&raycaster.ray.intersectsBox(hoveredBlock.userData.homeBox))return hoveredBlock;
+ return null;
+}
 function hoverModel(index,event){
  let x=0,y=0;
- if(index>=0&&event&&!reduced){
-   const box=getProjectedScreenBox(homeHeaderBoxes[index]);
-   if(box){
-     x=T.MathUtils.clamp(2*(event.clientX-box.centerX)/box.width,-1,1);
-     y=T.MathUtils.clamp(2*(event.clientY-box.minY)/box.height-1,-1,1);
-   }
+ const block=index===1&&event&&models.length&&!reduced?blockAtPointer(event):null;
+ if(block){
+   const box=getProjectedScreenBox(block.userData.homeBox);
+   x=T.MathUtils.clamp(2*(event.clientX-box.centerX)/box.width,-1,1);
+   y=T.MathUtils.clamp(2*(event.clientY-box.minY)/box.height-1,-1,1);
  }
- if(index===hoveredModel&&x===aimX&&y===aimY)return;
- hoveredModel=index;aimX=x;aimY=y;
+ if(index===hoveredModel&&block===hoveredBlock&&x===aimX&&y===aimY)return;
+ hoveredModel=index;hoveredBlock=block;aimX=x;aimY=y;
  if(renderer)renderer.domElement.style.cursor=index<0?'':'pointer';
  if(!reduced)runtime?.request(FRAME_ACTIVE);
 }
@@ -119,36 +132,38 @@ function articulate(root,index,amount){
 }
 function updateLift(dt){
  let moved=false,active=false;
+ // Each part has its own damped motion, including on rapid pointer reversals.
+ function follow(obj,key,velocity,j,target,rate){
+   const d=obj[key]-target,v=velocity[j];
+   if(!d&&!v)return;
+   const c=v+rate*d,decay=Math.exp(-rate*dt);
+   const next=(d+c*dt)*decay;
+   velocity[j]=(v-rate*c*dt)*decay;
+   if(Math.abs(next)<.00012&&Math.abs(velocity[j])<.002){
+     obj[key]=target;velocity[j]=0;
+   }else{obj[key]=target+next;active=true}
+   moved=true;
+ }
  for(const [index,m] of models.entries()){
    const over=!reduced&&index===hoveredModel;
-   const tilt=m.children[0].rotation;
-   const velocity=m.userData.velocity??=[0,0,0];
-   // Exact critically damped response preserves velocity on pointer reversal.
-   function follow(obj,key,j,target,rate){
-     const d=obj[key]-target,v=velocity[j];
-     if(!d&&!v)return;
-     const c=v+rate*d,decay=Math.exp(-rate*dt);
-     const next=(d+c*dt)*decay;
-     velocity[j]=(v-rate*c*dt)*decay;
-     if(Math.abs(next)<.00012&&Math.abs(velocity[j])<.002){
-       obj[key]=target;velocity[j]=0;
-     }else{obj[key]=target+next;active=true}
-     moved=true;
-   }
    if(index===1){
-     const block=m.children[0].getObjectByName('Steel');
-     const glint=block.userData.glint;
-     if(glint){
-       follow(glint,'x',1,over?aimX:0,18);
-       follow(glint,'y',2,over?aimY:0,18);
+     for(const block of m.children[0].children){
+       const on=over&&block===hoveredBlock;
+       const data=block.userData,velocity=data.velocity??=[0,0,0,0,0];
+       data.baseY??=block.position.y;
+       follow(block.position,'y',velocity,0,data.baseY+(on?.19:0),16);
+       follow(block.rotation,'x',velocity,1,on?-.012-.034*aimY:0,18);
+       follow(block.rotation,'z',velocity,2,on?.045*aimX:0,18);
+       if(data.glint){
+         follow(data.glint,'x',velocity,3,on?aimX:0,18);
+         follow(data.glint,'y',velocity,4,on?aimY:0,18);
+       }
      }
-     block.userData.baseY??=block.position.y;
-     follow(block.position,'y',0,block.userData.baseY+(over?.165:0),14);
      continue;
    }
    m.userData.open??=0;
    const last=m.userData.open;
-   follow(m.userData,'open',0,over?1:0,over?14:16);
+   follow(m.userData,'open',m.userData.velocity??=[0],0,over?1:0,over?14:16);
    if(last!==m.userData.open)articulate(m,index,m.userData.open);
  }
  if(!moved)return 0;
@@ -206,8 +221,15 @@ function poseDock(amount,targets){
    root.userData.planScale=t.scale;
    root.scale.setScalar(T.MathUtils.lerp(t.size,t.scale*(root.userData.zoom??1),shrink));
    root.children[0].rotation.set(0,0,0);
-   const steel=root.children[0].getObjectByName('Steel');
-   if(steel&&steel.userData.baseY!=null)steel.position.y=steel.userData.baseY;
+ });
+}
+function settleBlocks(initial,weight=0){
+ models[1].children[0].children.forEach((block,j)=>{
+   const data=block.userData,before=initial?.[j];
+   data.baseY??=block.position.y;
+   block.position.y=data.baseY+(before?.lift??0)*weight;
+   block.rotation.set((before?.pitch??0)*weight,0,(before?.roll??0)*weight);
+   data.glint?.set((before?.x??0)*weight,(before?.y??0)*weight);
  });
 }
 function startTransition(){
@@ -216,11 +238,16 @@ function startTransition(){
  document.body.classList.add('is-transitioning');
  const end=state==='home'?0:1;
  const initial=models.map(m=>{
-   m.userData.velocity=[0,0,0];
-   return {zoom:m.userData.zoom??1,open:m.userData.open||0,pitch:m.children[0].rotation.x,roll:m.children[0].rotation.z,
-    lift:m.children[0].getObjectByName('Steel')?.position.y};
+   m.userData.velocity=[0];
+   return {zoom:m.userData.zoom??1,open:m.userData.open||0};
  });
- transition={started:null,from:dockAmount,end,initial,targets:getTargets(),
+ const blocks=models[1].children[0].children.map(block=>{
+   const data=block.userData;
+   data.velocity?.fill(0);
+   return {lift:block.position.y-(data.baseY??block.position.y),pitch:block.rotation.x,roll:block.rotation.z,
+     x:data.glint?.x,y:data.glint?.y};
+ });
+ transition={started:null,from:dockAmount,end,initial,blocks,targets:getTargets(),
    duration:reduced?0:Math.round(680*Math.abs(end-dockAmount))};
  runtime?.request(FRAME_RENDER|FRAME_ACTIVE);
 }
@@ -232,16 +259,12 @@ function updateTransition(){
  const amount=T.MathUtils.lerp(tr.from,tr.end,smooth(t));
  if(!tr.end)models.forEach((root,i)=>root.userData.zoom=T.MathUtils.lerp(tr.initial[i].zoom,1,smooth(Math.min(1,t*3))));
  poseDock(amount,tr.targets);
- if(tr.initial.some(v=>v.open||v.lift!=null)){
-   const rest=1-smooth(Math.min(1,t*3));
-   models.forEach((root,i)=>{
-     const before=tr.initial[i];
-     if(before.open)articulate(root,i,before.open*rest);
-     root.children[0].rotation.set(before.pitch*rest,0,before.roll*rest);
-     const steel=root.children[0].getObjectByName('Steel');
-     if(steel?.userData.baseY!=null)steel.position.y+=(before.lift-steel.userData.baseY)*rest;
-   });
- }
+ const rest=1-smooth(Math.min(1,t*3));
+ settleBlocks(tr.blocks,rest);
+ models.forEach((root,i)=>{
+   const before=tr.initial[i];
+   if(before.open)articulate(root,i,before.open*rest);
+ });
  if(state==='home')document.body.style.setProperty('--labels',smooth(Math.max(0,1-amount*4)));
  document.body.style.setProperty('--arrival',smooth(Math.max(0,(amount-.49)/.51)));
  if(t===1){
@@ -288,16 +311,30 @@ function updateScene(dt, now) {
   return flags|updateLift(dt);
 }
 
+function restingBlocks(group){
+ // The hit area and camera fit must not depend on a transient hover pose.
+ const box=new T.Box3(),matrix=new T.Matrix4();
+ for(const block of group.children){
+   const data=block.userData;
+   data.baseY??=block.position.y;
+   if(!block.geometry.boundingBox)block.geometry.computeBoundingBox();
+   matrix.makeTranslation(block.position.x,data.baseY,block.position.z).premultiply(group.matrixWorld);
+   data.homeBox=block.geometry.boundingBox.clone().applyMatrix4(matrix);
+   box.union(data.homeBox);
+ }
+ return box;
+}
 function updateHomeComposition(){
  home=models.map((root,i)=>homePose(i,innerWidth,innerHeight));
  homeHeaderBoxes=models.map((root,i)=>{
   const saved={p:root.position.clone(),s:root.scale.clone(),q:root.quaternion.clone()};
   const h=home[i];root.position.set(h.x,0,h.z);root.scale.setScalar(h.s);root.rotation.set(0,h.r,0);root.updateMatrixWorld(true);
-  const box=new T.Box3().setFromObject(root.children[0]);
+  const box=i===1?restingBlocks(root.children[0]):new T.Box3().setFromObject(root.children[0]);
   if(state!=='home'||transition){root.position.copy(saved.p);root.scale.copy(saved.s);root.quaternion.copy(saved.q);root.updateMatrixWorld(true);}
   return box;
  });
  homeHitBoxes=homeHeaderBoxes.map(b=>b.clone().expandByScalar(.08));
+ homeHitBoxes[1].max.y+=.21*home[1].s;
 }
 
 function layout(request = true) {
@@ -327,6 +364,7 @@ function handleFilter(nextFilter) {
 }
 function settleModels(){
  poseDock(state==='home'?0:1,getTargets());
+ settleBlocks();
 }
 function openPreview(record){
   openCase(record);
@@ -408,7 +446,7 @@ function bindUI() {
     const pick=()=>print.dataset.focus=i;
     b.addEventListener('pointerenter',e=>{
       pick();
-      if(!transition&&state==='home'&&pointerHover.matches&&e.pointerType!=='touch')hoverModel(i);
+      if(!transition&&state==='home'&&pointerHover.matches&&e.pointerType!=='touch')hoverModel(i,e);
     });
     b.addEventListener('pointermove',e=>{
       if(i===1&&!transition&&state==='home'&&pointerHover.matches&&e.pointerType!=='touch')hoverModel(i,e);

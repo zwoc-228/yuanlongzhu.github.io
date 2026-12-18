@@ -79,7 +79,10 @@ function faceMaterial(color,w,h,d,r,kind,detail){
        float ruled=1.-smoothstep(.02,.15,abs(fract(leaf)-.5));
        line=ruled*(1.-top)*.56;
      }
-     if(kind>=3. && kind<=6.){
+     if(kind==5.){
+       edge=0.;
+       fill+=vec3(.46,.44,.41)*exp(-dot(p.xz,p.xz)*5.)*detail;
+     }else if(kind>=3. && kind<=6.){
        float seam=stroke(p.y-size.y*.5+.097,.43);
        line=seam*(1.-top)*.57;
        float bevel=stroke(rim+.078,.47)*top;
@@ -88,10 +91,6 @@ function faceMaterial(color,w,h,d,r,kind,detail){
          float hatch=(p.x-p.y)*22.;
          float cut=1.-smoothstep(.03,.21,abs(fract(hatch)-.5));
          fill=mix(fill,vec3(.46,.64,.87),.17*cut*(1.-top)*detail);
-       }
-       if(kind==5.){
-         float stripe=smoothstep(.51,.52,x+.42*z)-smoothstep(.62,.63,x+.42*z);
-         fill=mix(fill,vec3(1.),(.12+.26*stripe)*top);
        }
      }
      if(kind==7.){
@@ -107,7 +106,7 @@ function faceMaterial(color,w,h,d,r,kind,detail){
 
 function renderedBlock(group,name,geo,x,y,z,detail){
  const [color,kind]={
-   Chalk:[0xeee8dd,'mineral'],Steel:[0x324d70,'steel'],
+   Aluminium:[0xd8dbde,'silver'],Steel:[0x324d70,'steel'],
    Mist:[0x7ab8c3,'opal'],Silver:[0xb8bdc2,'silver']
  }[name];
  const m=finish(color,kind,kind==='opal'?.84:1);
@@ -126,8 +125,9 @@ export function createInkModels(hybrid=false){
  const book=hybrid?notebook():new T.Group(),blocks=new T.Group(),sheets=hybrid?studies():new T.Group();
 
  function trace(mesh,lower=false){
+   if(mesh.name==='Mist')return;
    if(hybrid){
-     if(mesh.name!=='Mist')contours.push(attachDrawing(mesh,viewport,drawing,strength,lower));
+     contours.push(attachDrawing(mesh,viewport,drawing,strength,lower));
      return;
    }
    const shell=new T.Mesh(mesh.geometry,outline);
@@ -163,7 +163,7 @@ export function createInkModels(hybrid=false){
    part(sheets,'Sheet',0xe3ebf2,2.44,.012,3.16,-.09,.002,-.09,.055).rotation.y=-.042;
    part(sheets,'Sheet',0xffffff,2.44,.012,3.16,.09,.034,.09,.055,7).rotation.y=.042;
  }
- part(blocks,'Chalk',0xfff7e9,1.09,1.32,1.39,-.665,.002,-.895,.084,3);
+ part(blocks,'Aluminium',0xd0d3d7,1.09,1.32,1.39,-.665,.002,-.895,.084,3);
  part(blocks,'Steel',0x335683,1.09,.955,1.39,-.665,.002,.895,.084,4);
  part(blocks,'Mist',0xa4dce4,1.09,.67,1.39,.665,.002,-.895,.084,5);
  part(blocks,'Silver',0xced5db,1.09,.30,1.39,.665,.002,.895,.084,6);

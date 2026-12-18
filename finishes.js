@@ -31,43 +31,34 @@ const tooth=`
  }
 `;
 
-const aggregate=`
- // Irregular pieces of warm marble, pale quartz and dark slate.
- vec3 inlay(vec2 p){
-   vec2 i=floor(p);
-   float a=hash21(i), b=hash21(i+9.8), c=hash21(i+4.7);
-   vec2 q=fract(p)-.5-.37*(vec2(a,b)-.5);
-   float theta=6.283185*c;
-   q=mat2(cos(theta),sin(theta),-sin(theta),cos(theta))*q;
-   q.y*=1.05+.8*b;
-   float d=max(max(abs(q.x),abs(q.y+.32*q.x)),max(.84*q.y-.67*q.x,.86*q.x-.65*q.y));
-   float scale=.065+.215*hash21(i+39.);
-   float aa=clamp(.58*length(fwidth(p)),.012,.28);
-   float mask=(1.-smoothstep(scale-aa,scale+aa,d))*step(.18,a);
-   vec3 stone=c<.23?vec3(.105,.148,.19):c<.47?vec3(.47,.36,.28):
-              c<.68?vec3(.29,.37,.40):vec3(1.7,1.7,1.63);
-   return mix(vec3(1.),stone,mask);
- }
-`;
-
 const finishes={
- Chalk:{
-   declarations:tooth+aggregate,
+ Aluminium:{
+   declarations:tooth,
    surface:`
-     vec2 st=restP.xz+vec2(.36,-1.)*restP.y;
-     vec2 uv2d=mat2(.86,.51,-.51,.86)*st;
-     float powder=filtered(st*73.);
-     vec3 matrixTone=inlay(uv2d*7.2+vec2(.74,.21))*mix(vec3(1.),inlay(st*16.1+1.8),.68)
-                   *mix(vec3(1.),inlay(uv2d*39.1),.36);
-     diffuseColor.rgb*=matrixTone*(.96+.086*softNoise(st*3.)+.081*powder);
-     roughnessFactor=clamp(.34+.05*powder+.12*(matrixTone.r-1.),.2,.55);
+     // A long brushed grain follows the sheet as it turns over each edge.
+     vec2 st=vec2(restP.x+.34*restP.z,restP.z-restP.y);
+     float brush=.65*filtered(st*vec2(3.2,67.))+.35*filtered(st*vec2(8.,123.));
+     float satin=filtered(st*vec2(1.6,30.));
+     roughnessFactor=clamp(.305+.085*brush+.04*satin,.22,.39);
+     diffuseColor.rgb*=1.+.083*brush;
    `,
    light:`
-     float polish=bell((localP.x-.42*localP.z+.31)*3.4);
-     outgoingLight*=mix(.75,1.,smoothstep(-.52,.54,-localP.x+localP.z*.34));
-     outgoingLight+=vec3(.14,.15,.16)*polish*top;
-     // Indigo light returned by the volume in front.
-     outgoingLight*=mix(vec3(.61,.70,.84),vec3(1.),smoothstep(.25,.90,level));
+     // The broad reflector and its dark flag move with the view-space
+     // reflected ray. Keep the fine scratches anchored to the metal.
+     vec3 reflected=reflect(-normalize(vViewPosition),normal);
+     float sweep=localP.x+.50*localP.z-.26*localP.y+.85*reflected.x-.40*reflected.y;
+     float ribbon=bell((sweep+.24)*2.55);
+     float flag=bell((sweep-.43)*2.75);
+     float sideRamp=smoothstep(-.49,.57,localP.x+.21*localP.y);
+     float roll=mix(.086+.41*sideRamp,.32+.42*ribbon,top);
+     float edge=1.-max(abs(N.x),max(abs(N.y),abs(N.z)));
+     vec3 reflectedStudio=vec3(.96,.985,1.)*roll;
+     reflectedStudio+=vec3(.45,.48,.52)*ribbon*(1.-top);
+     reflectedStudio*=1.-.65*flag;
+     reflectedStudio+=vec3(.96,.98,1.)*edge*1.45;
+     outgoingLight=.43*outgoingLight+reflectedStudio;
+     outgoingLight*=1.+.13*brush+.055*satin;
+     outgoingLight*=mix(vec3(.23,.31,.46),vec3(1.),smoothstep(.31,.98,level));
    `
  },
  Silver:{
@@ -216,8 +207,7 @@ finishes.Steel={
 
 finishes.Mist={
  light:slab+`
-   // Frost scatters the reflected core. The sharp dashed projection below
-   // uses the unbent eye ray, so it stays round across the top/front seam.
+   // Frost scatters light from the core across both visible faces.
    vec3 closest=localP-ray*dot(ray,localP);
    float distToCore=length(closest);
    vec3 internal=localP+inward*clamp(-dot(localP,inward),0.,path);
@@ -235,19 +225,10 @@ finishes.Mist={
    outgoingLight+=vec3(.79,.91,1.)*(.37*fresnel+.43*bevel+.09*rim);
    diffuseColor.a=clamp(.76+.15*smoothstep(.0,.54,path)+.08*source+.06*rim,.63,.99);
  `,
- ink:`
-   vec3 eye=normalize(localEye);
-   vec3 axis=normalize(cross(eye,vec3(1.,0.,0.)));
-   vec2 uv=vec2(dot(closest,cross(axis,eye)),dot(closest,axis));
-   vec2 equator=uv*vec2(1.,2.32);
-   float ring=penStroke(length(uv)-.245)*smoothstep(-.45,.45,cos(atan(uv.y,uv.x)*17.));
-   float belt=penStroke(length(equator)-.245)*smoothstep(-.4,.4,cos(atan(equator.y,equator.x)*13.));
-   gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.19,.40,.51),(.60*ring+.32*belt)*lineDetail);
- `
 };
 
 const palette={
- Cover:0xff7325,Pages:0xff7325,Chalk:0xe5dfd4,Steel:0x354e70,
+ Cover:0xff7325,Pages:0xff7325,Aluminium:0xd0d3d7,Steel:0x354e70,
  Mist:0xa5cdd5,Silver:0xb6bcc3,Sheet:0xbec6ce
 };
 
@@ -263,7 +244,7 @@ export function shade(mesh,detail,upper=false){
    uniforms.glint={value:mesh.userData.glint};
  }
  if(name==='Silver')Object.assign(m,{metalness:0,roughness:.84,clearcoat:0});
- if(name==='Chalk')Object.assign(m,{clearcoat:.25,clearcoatRoughness:.34});
+ if(name==='Aluminium')Object.assign(m,{metalness:.97,roughness:.31,clearcoat:0});
  if(name==='Cover')Object.assign(m,{sheen:.32,clearcoat:.057,clearcoatRoughness:.48});
  if(name==='Sheet'){
    const other=mesh.parent.children[upper?0:1];
@@ -290,11 +271,7 @@ export function shade(mesh,detail,upper=false){
      localP=position;localN=normal;
      localEye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;
    `);
-   shader.fragmentShader=space+(finish.declarations??'')+`
-     float penStroke(float d){
-       return 1.-smoothstep(.04,1.,abs(d)/max(.00001,fwidth(d)));
-     }
-   `+shader.fragmentShader
+   shader.fragmentShader=space+(finish.declarations??'')+'\n'+shader.fragmentShader
    .replace('#include <color_fragment>',`
      vec3 N=normalize(localN);
      vec3 ray=normalize(localP-localEye);
@@ -316,10 +293,7 @@ export function shade(mesh,detail,upper=false){
    `)
    .replace('#include <colorspace_fragment>',`
      #include <colorspace_fragment>
-     {
-       ${finish.ink??''}
-       gl_FragColor=mix(vec4(swatch,1.),gl_FragColor,lineDetail);
-     }
+     gl_FragColor=mix(vec4(swatch,1.),gl_FragColor,lineDetail);
    `);
  };
  return mesh;

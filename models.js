@@ -29,7 +29,7 @@ export function notebook(){
 function massing(){
  const g=new T.Group();
  const volumes=[
-  ['Chalk',0xeee8dd,'mineral',1.09,1.32,1.39,-.665,-.895],
+  ['Aluminium',0xd8dbde,'silver',1.09,1.32,1.39,-.665,-.895],
   ['Steel',0x324d70,'steel',1.09,.955,1.39,-.665,.895],
   ['Mist',0x7ab8c3,'opal',1.09,.67,1.39,.665,-.895],
   ['Silver',0xb8bdc2,'silver',1.09,.30,1.39,.665,.895]
@@ -38,6 +38,10 @@ function massing(){
   const m=finish(color,kind,kind==='opal'?.84:1);
   const piece=block(g,name,m,w,h,d,x,.002,z,.042);
   piece.userData.grounded=true;
+  if(name==='Aluminium'){
+    Object.assign(m,{metalness:.97,roughness:.31,clearcoat:0});
+    m.customProgramCacheKey=()=>'aluminium';
+  }
   if(kind==='opal')piece.renderOrder=2;
  }
  return g;

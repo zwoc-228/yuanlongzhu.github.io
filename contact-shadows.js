@@ -10,22 +10,22 @@ export function createContactShadows(roots,reflection){
     m.updateMatrix();m.geometry.computeBoundingBox();
     return m.geometry.boundingBox.clone().applyMatrix4(m.matrix).applyMatrix4(model.matrix);
   });
-  const bounds=layers.reduce((a,b)=>a.union(b),new T.Box3()).expandByScalar(i===2?.94:.48);
+  const bounds=layers.reduce((a,b)=>a.union(b),new T.Box3()).expandByScalar(i===2?.94:i===1?.70:.48);
   const {x,z}=bounds.getCenter(new T.Vector3()),width=bounds.max.x-bounds.min.x,depth=bounds.max.z-bounds.min.z;
   layouts.push({x,z,width,depth,parts,model,base:parts.map(m=>m.position.y)});
   // Inverse of each sheet's plan transform, keeping shadows inside rotated corners.
   const inv=parts.map(m=>new T.Matrix4().multiplyMatrices(model.matrix,m.matrix).invert());
   const rects=parts.map(m=>new T.Vector2(m.geometry.boundingBox.max.x,m.geometry.boundingBox.max.z));
   const material=new T.ShaderMaterial({transparent:true,depthWrite:false,toneMapped:false,
-   uniforms:{invPlan:{value:inv},heights:{value:new Float32Array(parts.length)},rects:{value:rects},opacity:{value:i===1?.51:i===2?.35:.49}},
+   uniforms:{invPlan:{value:inv},heights:{value:new Float32Array(parts.length)},slope:{value:parts.map(()=>new T.Vector2())},rects:{value:rects},opacity:{value:i===1?.51:i===2?.35:.49}},
    vertexShader:`varying vec2 p;void main(){p=vec2(position.x,-position.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-   fragmentShader:`uniform mat4 invPlan[${layers.length}];uniform vec2 rects[${layers.length}];uniform float heights[${layers.length}];uniform float opacity;varying vec2 p;
+   fragmentShader:`uniform mat4 invPlan[${layers.length}];uniform vec2 rects[${layers.length}];uniform float heights[${layers.length}];uniform vec2 slope[${layers.length}];uniform float opacity;varying vec2 p;
    void main(){float a=0.,weight=0.;vec3 tint=vec3(0.);
     for(int j=0;j<${layers.length};j++){
      vec2 point=(invPlan[j]*vec4(p+vec2(${x.toFixed(6)},${z.toFixed(6)}),0.,1.).xzyw).xz;
      vec2 q=abs(point)-rects[j]+.05;
      float d=length(max(q,0.))+min(max(q.x,q.y),0.)-.05;
-     float h=heights[j];
+     float h=max(0.,heights[j]+dot(slope[j],clamp(point,-rects[j],rects[j])));
      // A tight contact and a separate penumbra from the large left softbox.
      float tight=exp(-max(0.,d)/(.035+.57*h));
      vec2 offset=point-vec2(.071,.035)*(1.+h);
@@ -61,8 +61,18 @@ export function createContactShadows(roots,reflection){
    l.model.updateMatrix();
    l.parts.forEach((part,j)=>{
      part.updateMatrix();
-     u.invPlan.value[j].multiplyMatrices(l.model.matrix,part.matrix).invert();
+     const footprint=u.invPlan.value[j].multiplyMatrices(l.model.matrix,part.matrix);
      u.heights.value[j]=(i===2&&j===1?.043:0)+Math.max(0,part.position.y-l.base[j]);
+     if(i===1){
+       // Project the tilted base polygon onto the desk, not the centre
+       // plane of the block. The higher edge casts a softer shadow.
+       const a=footprint.elements,bottom=part.geometry.boundingBox.min.y;
+       a[12]+=bottom*a[4];a[14]+=bottom*a[6];
+       u.heights.value[j]+=bottom*(a[5]-1);
+       u.slope.value[j].set(a[1],a[9]);
+       a[1]=a[4]=a[6]=a[9]=a[13]=0;a[5]=1;
+     }
+     footprint.invert();
    });
    mesh.material.uniformsNeedUpdate=true;
    const presence=root.userData.presence??1;

@@ -15,13 +15,33 @@ const run=new Function('T','models','home','camera','innerWidth','innerHeight','
  const floorReflection=null,runtime=null,FRAME_ACTIVE=4,FRAME_RENDER=1,FRAME_REFLECTION=2;
  const syncContactShadows=()=>{},markStaticShadowsDirty=()=>{}, smooth=t=>t*t*(3-2*t);
  ${snippet}
+ const blocks=models[1].children[0].children;
+ const pose=block=>[block.position.y,block.rotation.x,block.rotation.z,...(block.userData.glint?.toArray()??[])];
+ blocks[1].userData.glint=new T.Vector2();
+ const flat=blocks.map(pose);
  for (const route of ['index','home','index','home']){
    state=route;
+   if(!reduced&&route==='index'){
+     // Clicking mid-sweep can leave several pieces at different heights.
+     blocks.forEach((block,j)=>{
+       block.userData.baseY=flat[j][0];
+       block.position.y+=.04*(j+1);
+       block.rotation.set(.014*j,0,-.01*j);
+       block.userData.glint?.set(.62,-.36);
+       block.userData.velocity=[.3,.05,-.01,.6,-.2];
+     });
+   }
+   const before=blocks.map(pose);
    const dockPositions=models.map(root=>root.position.clone());
    startTransition();updateTransition();
+   if(!reduced)assert.deepEqual(blocks.map(pose),before,'No jump on first dock frame');
    if(route==="home"&&!reduced)models.forEach((root,i)=>assert(root.position.distanceTo(dockPositions[i])<1e-6,"No jump on first return frame"));
    now+=340;updateTransition();
    if(!reduced)assert(Math.abs(dockAmount-.5)<.001);
+   blocks.forEach((block,i)=>{
+     pose(block).forEach((value,j)=>assert(Math.abs(value-flat[i][j])<1e-9));
+     assert(!block.userData.velocity?.some(Boolean));
+   });
    now+=340;updateTransition();
    assert.equal(transition,null);
    models.forEach((root,i)=>{

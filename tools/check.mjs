@@ -50,7 +50,8 @@ for(const [w,h] of [[390,844],[768,1024],[1024,768],[1440,900],[1920,1080]]){
 console.log('PASS: studio models, finite buffers, sweep continuity, shared header alignment.');
 const source=fs.readFileSync('app.js','utf8');
 const lift=source.slice(source.indexOf('function articulate('),source.indexOf('function pickModel('));
-const advance=new Function('T','models','reduced','hoveredModel',`
+const advance=new Function('T','models','reduced','hoveredModel','partIndex=1',`
+ const hoveredBlock=hoveredModel===1?models[1].children[0].children[partIndex]:null;
  const aimX=.8,aimY=-.6;
  const FRAME_RENDER=1,FRAME_REFLECTION=2,FRAME_ACTIVE=4;
  const syncContactShadows=()=>{}, markStaticShadowsDirty=()=>{};
@@ -62,7 +63,7 @@ const groups=createModels().map(m=>new T.Group().add(m));
 const pieces=groups[1].children[0].children.map(m=>[m,m.position.y]);
 for(const selected of [0,1,2,-1]){
  assert(advance(T,groups,false,selected));
- for(const [m,y] of pieces)assert.equal(m.position.y,y+(m.name==='Steel'&&selected===1?.165:0));
+ for(const [m,y] of pieces)assert.equal(m.position.y,y+(m.name==='Steel'&&selected===1?.19:0));
  const cover=groups[0].children[0].getObjectByName('Cover').geometry.attributes.position;
  let high=0;
  for(let j=0;j<cover.count;j++)high=Math.max(high,cover.getY(j));
@@ -115,7 +116,7 @@ for(const selected of [0,1,2,-1]){
  assert(advance(T,flat,false,selected));
  assert.equal(ink.groups[0].userData.hinge.rotation.z,selected===0?.205:0);
  assert.equal(ink.groups[2].children[1].position.x,.09+(selected===2?.17:0));
- assert.equal(ink.groups[1].getObjectByName('Steel').position.y,.002+.955/2+(selected===1?.165:0));
+ assert.equal(ink.groups[1].getObjectByName('Steel').position.y,.002+.955/2+(selected===1?.19:0));
 }
 console.log('PASS: shadow continuity in both directions and all three ink interactions.');
 for(const [i,m] of createModels().entries()){
@@ -167,9 +168,15 @@ for(const t of [0,.5,.68,.85,1,.35,0]){
    mesh.material.onBeforeCompile(shader);
    assert(shader.uniforms.swatch.value.isColor);
    if(t===1||t===0)assert.equal(shader.uniforms.lineDetail.value,1-t);
+   assert(!/;#define/.test(shader.fragmentShader));
+   if(mesh.name==='Aluminium'){
+     assert(mesh.material.metalness>.9&&mesh.material.roughness<.45);
+     assert(shader.fragmentShader.includes('brush'));
+   }
    if(mesh.name==='Mist'){
      assert.equal(mesh.children.length,0);
-     assert(shader.fragmentShader.includes('distToCore')&&shader.fragmentShader.includes('equator'));
+     assert(shader.fragmentShader.includes('distToCore'));
+     assert(!/penStroke|equator/.test(shader.fragmentShader));
      continue;
    }
    const contour=mesh.getObjectByName('Contour');
@@ -216,6 +223,24 @@ function checkBoundary(mesh,camera){
    assert.equal(boundary.size,0,mesh.name+' incomplete contour');
  }
 }
+// Run the same canvas hit test and physics used by the browser, including
+// the contact shadow of each inclined base and the gap between columns.
+const makePointer=new Function('T','models','camera','innerWidth','innerHeight',`
+ let hoveredModel=-1,state='home',renderer=null,runtime=null,reduced=false;
+ const raycaster=new T.Raycaster(),pointer=new T.Vector2(),hitPoint=new T.Vector3();
+ const FRAME_ACTIVE=4,FRAME_RENDER=1,FRAME_REFLECTION=2;
+ ${source.slice(source.indexOf('function getProjectedScreenBox'),source.indexOf('function syncHomeLabels'))}
+ ${source.slice(source.indexOf('function restingBlocks'),source.indexOf('function updateHomeComposition'))}
+ ${source.slice(source.indexOf('let aimX='),source.indexOf('let dockAmount='))}
+ const homeHitBoxes=models.map((root,i)=>i===1?restingBlocks(root.children[0]).expandByScalar(.08):new T.Box3().setFromObject(root.children[0]));
+ return function move(p,ticks=90){
+   const e={clientX:(p.x+1)*innerWidth/2,clientY:(1-p.y)*innerHeight/2};
+   hoverModel(pickModel(e),e);
+   for(let i=0;i<ticks;i++)if(!updateLift(1/60))break;
+   models[1].updateMatrixWorld(true);
+   return hoveredBlock;
+ };
+`);
 for(const [width,height] of [[1440,900],[390,844]]){
  combined.forEach((root,i)=>{
    const f=HOME_TRANSFORMS[i],pose=homePose(i,width,height);
@@ -224,6 +249,38 @@ for(const [width,height] of [[1440,900],[390,844]]){
    root.updateMatrixWorld(true);
  });
  fitStudioCamera(eye,width,height,combined.map(r=>new T.Box3().setFromObject(r.children[0])));
+ const move=makePointer(T,combined,eye,width,height);
+ const parts=combined[1].children[0].children;
+ const localHit=(part,x,z)=>new T.Vector3(x,part.geometry.boundingBox.max.y,z).applyMatrix4(part.matrixWorld).project(eye);
+ const targets=parts.map(part=>localHit(part,0,0));
+ for(const j of [0,2,3,1]){
+   const part=parts[j];
+   assert.equal(move(targets[j]),part,part.name+' selection');
+   const right=localHit(part,.36,-.25),left=localHit(part,-.36,.25);
+   assert.equal(move(right),part);
+   const pitch=part.rotation.x;
+   assert(part.rotation.z>0);
+   assert.equal(move(left),part);
+   assert(part.rotation.z<0&&part.rotation.x<pitch);
+   assert(Math.max(Math.abs(part.rotation.x),Math.abs(part.rotation.z))<.05);
+   grounding.update(0);
+   mixed.update(0,1,width,height,eye);
+   const u=grounding.meshes[1].material.uniforms;
+   parts.forEach((item,k)=>{
+     assert.equal(item.position.y,item.userData.baseY+(k===j?.19:0));
+     if(k!==j)assert(item.rotation.x===0&&item.rotation.z===0);
+     if(item.name!=='Mist')checkBoundary(item,eye);
+     const pt=new T.Vector3(.49,item.geometry.boundingBox.min.y,-.64).applyMatrix4(item.matrix).applyMatrix4(mixed.groups[1].matrix);
+     const height=pt.y-.002;
+     pt.y=0;pt.applyMatrix4(u.invPlan.value[k]);
+     assert(Math.abs(pt.x-.49)<1e-6&&Math.abs(pt.z+.64)<1e-6);
+     const slope=u.slope.value[k];
+     assert(Math.abs(height-u.heights.value[k]-pt.x*slope.x-pt.z*slope.y)<1e-6);
+   });
+ }
+ for(const j of [2,1,3,0])assert.equal(move(targets[j],3),parts[j]);
+ assert.equal(move(new T.Vector3(0,0,0)),null);
+ for(const part of parts)assert(part.position.y===part.userData.baseY&&!part.rotation.x&&!part.rotation.z);
  for(const index of [0,1,2,-1]){
    assert(advance(T,combined,false,index));
    mixed.update(0,1,width,height,eye);
@@ -232,6 +289,7 @@ for(const [width,height] of [[1440,900],[390,844]]){
    }
  }
 }
+console.log('PASS: all four blocks pick independently, track tilt and shadow, and settle after quick crossings.');
 console.log('PASS: desktop and mobile contours exactly follow projected triangle boundaries at rest and on hover.');
 const acrylic=mixed.groups[1].getObjectByName('Steel');
 assert(advance(T,combined,false,1));
