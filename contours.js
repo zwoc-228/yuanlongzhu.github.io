@@ -185,13 +185,10 @@ export function attachDrawing(mesh,view,draw,outline,lower=false){
        pen=vec3(across*b.w,distanceAlong,facing);
      #endif
      b.xy+=vec2(-tangent.y,tangent.x)*across*2./viewport*b.w;
-     // Bias towards the camera by a fraction of a pixel in model space.
-     // It prevents the dashes from leaking through their own exposed face.
-     #if defined(OUTER) && defined(HIDDEN)
-       b.z-=.000006*b.w;
-     #else
-       b.z-=.000018*b.w;
-     #endif
+     // The same eye-space bias for both passes. A constant depth-buffer
+     // offset pulls the page block through its cover on distant cameras.
+     vec4 bias=projectionMatrix*vec4(0.,0.,.006,0.);
+     b.z+=bias.z-bias.w*b.z/b.w;
      gl_Position=b;
    }`;
  const fragmentShader=`
