@@ -50,8 +50,8 @@ dialog::backdrop{background:#21252b44;backdrop-filter:blur(6px)}
 iframe{display:block;border:0;width:100%;height:calc(100% - 50px)}
 @media(max-width:850px){
   main{display:block}nav{margin-bottom:20px}
-  #entries{display:flex;gap:22px;overflow:auto}
-  #entries button,#entries button[data-short]{white-space:nowrap;margin:0;padding:6px 0;min-width:max-content;display:block}
+  #entries{display:flex;gap:22px;overflow:auto;scrollbar-width:none;scroll-snap-type:x proximity;padding-bottom:10px}
+  #entries button,#entries button[data-short]{white-space:nowrap;margin:0;padding:6px 0;width:auto;display:block;min-height:44px;scroll-snap-align:start}
   #reset{margin:10px 0 18px}header{flex-wrap:wrap;padding:15px 0;gap:8px}
   h1{font-size:23px}
   .index-head,.row{margin:5px 0 10px}
@@ -61,6 +61,9 @@ iframe{display:block;border:0;width:100%;height:calc(100% - 50px)}
   header .toolbar{width:100%;justify-content:space-between}
   .solid{padding-inline:14px}nav button{font-size:17px}
   #fields{display:flex;flex-direction:column;gap:17px}
+  #fields>*{min-width:0}
+  nav{gap:13px;scrollbar-width:none}
+  #actions button{min-width:40px;min-height:44px}
   textarea.long{height:335px}#actions{gap:2px}
   h2{font-size:24px;overflow-wrap:anywhere}#state{font-size:13px}.row{flex-wrap:wrap}
 }

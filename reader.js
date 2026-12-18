@@ -49,7 +49,7 @@ export function setupViewer(){
     if(!img)return;
     const {width,height}=items[current];
     const ratio=width/height;
-    const fitted=Math.min(view.clientWidth,view.clientHeight*ratio);
+    const fitted=Math.min(width,view.clientWidth,view.clientHeight*ratio);
     const size=zoomed?Math.max(fitted*2,Math.min(width,fitted*3.25)):fitted;
     img.style.width=size+'px';
     img.style.height=size/ratio+'px';

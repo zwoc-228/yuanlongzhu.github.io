@@ -165,7 +165,7 @@ body,.colophon,.times time,#appearance{transition:color var(--tone-speed) var(--
   transition:width .34s var(--ease),height .34s var(--ease),bottom .34s var(--ease),color .22s var(--ease)
 }
 .page-actions button:not(#unfold){
-  opacity:1;transition:opacity .16s .1s,transform .28s var(--ease),background-color .18s
+  opacity:1;transition:width .34s var(--ease),opacity .16s .08s,transform .28s var(--ease),background-color .18s
 }
 .page-actions #unfold{
   position:absolute;inset:-11px 0;width:100%;height:auto;display:grid;place-items:center;
@@ -178,9 +178,12 @@ body,.colophon,.times time,#appearance{transition:color var(--tone-speed) var(--
 }
 .index .page-actions.compact #unfold{opacity:1;visibility:visible;pointer-events:auto;transition-delay:.12s}
 .page-actions.compact button:not(#unfold),.page-actions.compact #read-range{
-  opacity:0;pointer-events:none;visibility:hidden;transform:scale(.82);transition:none
+  opacity:0;pointer-events:none;visibility:hidden;transform:scale(.82)
 }
-.page-actions.compact button:not(#unfold){position:absolute}
+.page-actions.compact button:not(#unfold){
+  width:0;min-width:0;transform:scale(.72);
+  transition:width .34s var(--ease),transform .18s var(--ease),opacity .12s,visibility 0s .13s
+}
 .page-actions.compact #unfold:focus-visible{outline-offset:-5px}
 @media(max-height:500px) and (min-width:501px){.page-actions{--bar-height:42px}}
 body.home{background:#fff;transition:none}

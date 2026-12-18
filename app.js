@@ -647,6 +647,8 @@ async function init() {
     runtime.request(FRAME_RENDER | FRAME_REFLECTION | FRAME_ACTIVE);
     setTimeout(() => {
       document.documentElement.dataset.boot = 'ready';
+      // A slow shader compile must not consume the Work handle's idle interval.
+      if(state==='home')showNavigation?.(current);
     }, reduced ? 0 : 36);
 
   } catch (e) {

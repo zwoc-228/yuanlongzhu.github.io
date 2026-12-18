@@ -1,5 +1,6 @@
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const ease='cubic-bezier(.22,.75,.19,1)';
+const travelEase='cubic-bezier(.32,.06,.15,1)';
 let stopMotion=null;
 
 // Recover the full image plane from the cover's object-fit crop. Both ends of
@@ -48,6 +49,8 @@ function heading(panel,record){
   if(!el||el.textContent!==record.title)return null;
   const box=el.getBoundingClientRect();
   const css=getComputedStyle(el);
+  // Long edited titles may wrap. Preserve those line breaks with a dissolve.
+  if(box.height>parseFloat(css.lineHeight)*1.35)return null;
   if(!box.width||!box.height||box.top<parseFloat(getComputedStyle(panel).paddingTop)-1||box.bottom>innerHeight-76)return null;
   return {el,x:box.left+box.width/2,y:box.top+box.height/2,size:parseFloat(css.fontSize),color:css.color};
 }
@@ -137,7 +140,7 @@ export function changePage(previous,next,back,commit){
       color:p.color,
       transform:'translate('+p.x+'px,'+p.y+'px) translate(-50%,-50%) scale('+p.size/size+')'
     }));
-    last=animate(flight,frames,440,0,'cubic-bezier(.33,.04,.16,1)');
+    last=animate(flight,frames,460,0,travelEase);
   }
   if(dest||turn){
     const width=dest?Math.max(source.plane.width,dest.plane.width):source.plane.width;
@@ -150,7 +153,7 @@ export function changePage(previous,next,back,commit){
     main.append(flight);
     if(dest){
       dest.element.style.visibility='hidden';
-      last=animate(flight,[keyframe(source,width),keyframe(dest,width)],480,0,'cubic-bezier(.32,.06,.15,1)');
+      last=animate(flight,[keyframe(source,width),keyframe(dest,width)],460,0,travelEase);
     }else{
       // Dissolve matching covers in place, without a moving seam.
       const start=keyframe(source,width);
