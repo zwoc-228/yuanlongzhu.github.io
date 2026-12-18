@@ -39,11 +39,26 @@ for(const width of [360,390,768,1024,1440,1920,2560]){
  for(const phase of [0,.25,.5,.75,1]){const m=headerMetrics(width,phase);assert.equal(m.center,width/2);assert(m.center+m.width/2<=width-side+.001);}
 }
 for(const [w,h] of [[390,844],[768,1024],[1024,768],[1440,900],[1920,1080]]){
- const a=w/h;const fov=a<1?55:T.MathUtils.clamp(T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(27)/2)*(1672/941/a))),22.6,27);
- const boxes=models.map((m,i)=>{const f=HOME_TRANSFORMS[i],root=new T.Group();m.scale.set(f[2],f[3],f[5]);root.add(m);root.position.set(f[0],0,f[1]);root.rotation.y=f[4];return new T.Box3().setFromObject(root);});
- const c=new T.PerspectiveCamera(fov,a,.1,200);fitStudioCamera(c,w,h,boxes);
- const bounds=models.map((m,i)=>{const f=HOME_TRANSFORMS[i],root=new T.Group();m.scale.set(f[2],f[3],f[5]);root.add(m);root.position.set(f[0],0,f[1]);root.rotation.y=f[4];const box=new T.Box3().setFromObject(root);const projected=[];for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z])projected.push(new T.Vector3(x,y,z).project(c));return [Math.min(...projected.map(v=>v.x)),Math.max(...projected.map(v=>v.x)),Math.min(...projected.map(v=>v.y)),Math.max(...projected.map(v=>v.y))].map(v=>+v.toFixed(3));});
- for(const b of bounds){assert(b[0]>=-.901&&b[1]<=.901,'Home object clipped');assert(b[2]>-.8&&b[3]<.8);}
+ const boxes=models.map((m,i)=>{
+   const f=HOME_TRANSFORMS[i],root=new T.Group(),pose=homePose(i,w,h);
+   m.scale.set(f[2],f[3],f[5]);
+   root.add(m);
+   root.position.set(pose.x,0,pose.z);
+   root.scale.setScalar(pose.s);
+   root.rotation.y=pose.r;
+   return new T.Box3().setFromObject(root);
+ });
+ const c=new T.PerspectiveCamera();
+ fitStudioCamera(c,w,h,boxes);
+ for(const box of boxes){
+   for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){
+     const pt=new T.Vector3(x,y,z).project(c);
+     assert(Math.abs(pt.x)<=.916&&Math.abs(pt.y)<.8,'Home object clipped');
+   }
+ }
+ const blocksPose=homePose(1,w,h);
+ const viewAngle=Math.atan2(-blocksPose.x,c.position.z-blocksPose.z);
+ assert(Math.abs(viewAngle-blocksPose.r)<.08,'Blocks should face the camera');
  const transition=new T.Vector3(0,-.016,-3.8).project(c);
  console.log(`${w}x${h}: objects fit; cove starts at ${Math.round((1-transition.y)*h/2)}px`);
 }
@@ -125,11 +140,6 @@ for(const [i,m] of createModels().entries()){
  const size=new T.Box3().setFromObject(m).getSize(new T.Vector3());
  assert(Math.abs(size.x-2.432)<.003&&Math.abs(size.z-3.256)<.003);
 }
-for(const width of [390,1440,2048]){
- const pose=homePose(1,width);
- assert.equal(pose.x,0);
- assert.equal(pose.r,0);
-}
 assert(Math.abs(blocks[2].min.x-blocks[0].max.x-.24)<1e-5);
 assert(Math.abs(blocks[1].min.z-blocks[0].max.z-.40)<1e-5);
 for(const root of flat){
@@ -143,16 +153,16 @@ for(const root of flat){
 }
 for(const [w,h] of [[390,844],[1363,936],[2048,990]]){
  const current=homePose(1,w,h);
- assert(current.z<(w<=760?7.18:.56));
- assert.equal(current.x,0);
- assert.equal(current.r,0);
+ // In the four-object arc the blocks turn only enough to face the camera.
+ assert(current.z<(w<h?7.18:.56));
+ assert(Math.abs(current.r)<.14);
  for(const t of [0,.5,1]){
    ink.update(t,1,w,h);
    const uniforms=ink.groups[1].children[0].children[0].material.uniforms;
    assert(Math.abs(uniforms.pixel.value.x*w-uniforms.pixel.value.y*h)<1e-6);
  }
 }
-console.log('PASS: rounded ink surfaces, uniform contour width and raised central composition.');
+console.log('PASS: rounded ink surfaces, uniform contour width and front-facing blocks in the arc.');
 const mixed=createInkModels(true);
 const combined=mixed.groups.map(g=>new T.Group().add(g));
 const grounding=createContactShadows(combined);

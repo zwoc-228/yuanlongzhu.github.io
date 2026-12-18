@@ -351,7 +351,7 @@ function layout(request = true) {
   updateHomeComposition();
 
   fitStudioCamera(camera, w, h, homeHeaderBoxes);
-  deskPin.layout(camera,getProjectedScreenBox(homeHeaderBoxes[2]),w,h);
+  deskPin.layout(camera,getProjectedScreenBox(homeHeaderBoxes[0]),w,h);
   if(transition){
     // Keep the same clock while reprojecting during a resize.
     transition.targets=getTargets();

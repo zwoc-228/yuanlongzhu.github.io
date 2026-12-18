@@ -26,16 +26,16 @@ function cutout(){
   return icon;
 }
 
-function dashedRing(radius,y,count,hidden){
+function hiddenRim(radius,y,count){
   const pts=[];
   for(let i=0;i<=96;i++){
     const angle=2*Math.PI*i/96;
     pts.push(new T.Vector3(Math.sin(angle)*radius,y,Math.cos(angle)*radius));
   }
   const period=2*Math.PI*radius/count;
-  const ink=new T.LineDashedMaterial({color:hidden?0x593225:0x676f7c,
+  const ink=new T.LineDashedMaterial({color:0x593225,
     dashSize:period*.56,gapSize:period*.44,transparent:true,depthWrite:false,
-    depthFunc:hidden?T.GreaterDepth:T.LessEqualDepth,toneMapped:false});
+    depthFunc:T.GreaterDepth,toneMapped:false});
   const ring=new T.Line(new T.BufferGeometry().setFromPoints(pts),ink);
   ring.computeLineDistances();
   ring.renderOrder=4;
@@ -51,14 +51,14 @@ export function createDeskPin(scene,homeButton,slot){
   const resin=new T.MeshPhysicalMaterial({color:0xd62915,roughness:.31,clearcoat:.54,clearcoatRoughness:.2});
   const steel=new T.MeshStandardMaterial({color:0xadb4c1,metalness:.75,roughness:.32});
   if(!scene.environment){resin.emissive.set(0xd62915);steel.emissive.set(0x92969a);}
+  const viewport={value:new T.Vector2()},lines={value:1};
   const cap=lathe(profile,resin);
   cap.name='Pushpin';
-  const viewport={value:new T.Vector2()},lines={value:1};
+  const needle=lathe([[0,0],[.021,.105],[.021,.38],[0,.38]],steel);
+  const rim=hiddenRim(.234,.377,11);
+  solid.add(needle,cap,rim);
   const trace=attachDrawing(cap,viewport,lines,lines);
-  const rim=dashedRing(.234,.377,11,true);
-  const locator=dashedRing(.42,.002,16,false);
-  solid.add(lathe([[0,0],[.021,.105],[.021,.38],[0,.38]],steel),cap,rim);
-  root.add(locator);
+  const vertical=new T.Vector3(0,1,0);
 
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=128;
@@ -74,17 +74,51 @@ export function createDeskPin(scene,homeButton,slot){
   shadow.position.set(.065,.001,.025);
   root.add(shadow);
 
-  const start=new T.Vector3(),end=new T.Vector3(),head=new T.Vector3();
+  // Two different radii touch the desk. Tilt the shaft so the lower lip
+  // and top button both rest on it, with the needle clear of the surface.
+  const sideSlope=(.18-.234)/(.956-.377);
+  const cosine=1/Math.hypot(1,sideSlope);
+  const tipHeight=(.234-.377*sideSlope)*cosine;
+  const scatter=new T.Group();
+  scatter.name='Loose pins';
+  root.add(scatter);
+  const contact=shadow.material.clone();
+  const vary=range=>(Math.random()-.5)*2*range;
+  // Sample four separated patches only once. A resize or a back gesture
+  // must reproduce the same arrangement, including the contact shadows.
+  const fallen=[[-1.21,-1.62,-.92],[1.39,-.68,.16],[-1.55,.92,2.78],[.92,1.66,.71]]
+    .map(([x,z,a])=>{
+      x+=vary(.12);z+=vary(.14);a+=vary(.22);
+      const axis=new T.Vector3(Math.cos(a),sideSlope,Math.sin(a)).normalize();
+      const lying=new T.Group();
+      const head=new T.Mesh(cap.geometry,resin);
+      head.name=cap.name;
+      lying.add(needle.clone(),head);
+      lying.quaternion.setFromUnitVectors(vertical,axis);
+      lying.position.set(x-.62*axis.x,tipHeight,z-.62*axis.z);
+      const shade=new T.Mesh(shadow.geometry,contact);
+      shade.scale.set(1.48,1.24,1);
+      shade.rotation.set(-Math.PI/2,-a,0,'YXZ');
+      shade.position.set(x+.035,.001,z+.028);
+      scatter.add(lying,shade);
+      return attachDrawing(head,viewport,lines,lines);
+    });
+
+  const start=new T.Vector3(),end=new T.Vector3();
   const up=new T.Quaternion(),front=new T.Quaternion(),lean=new T.Quaternion();
-  const vertical=new T.Vector3(0,1,0),direction=new T.Vector3();
+  const direction=new T.Vector3();
   const tilt=.36,docked=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-tilt);
   let size,small,homeCamera;
-  function layout(camera,paper,w,h){
+  function layout(camera,book,w,h){
     homeCamera=camera;
     viewport.value.set(w,h);
-    const mobile=w<=760;
-    const x=Math.min(w-44,Math.max(paper.maxX+32,paper.maxX+(w-paper.maxX)*.39));
-    const y=Math.min(h-105,paper.minY+paper.height*(mobile?.61:.81));
+    const mobile=w<h;
+    // Reflect the book's projected position to complete the arc. In portrait
+    // the desk runs down the screen and the two outer objects align vertically.
+    const reach=w/2-book.centerX;
+    const x=mobile?book.centerX:w/2+reach*1.02;
+    const y=mobile?Math.min(.78*h,h-95):book.minY+book.height*.5;
+    const pixels=mobile?Math.min(h*.039,w*.079,44):Math.min(reach*.086,80);
     const ray=new T.Raycaster();
     ray.setFromCamera(new T.Vector2(x*2/w-1,1-y*2/h),camera);
     ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),start);
@@ -96,16 +130,16 @@ export function createDeskPin(scene,homeButton,slot){
     const rake=mobile?.54:.045,d=s-c*rake;
     direction.set(Math.tan(.23)*(c+s*rake+eye.y*d/depth)-eye.x*d/depth,1,-rake).normalize();
     lean.setFromUnitVectors(vertical,direction);
-    size=T.MathUtils.clamp(w*.025,34,54)*unit*depth;
+    size=pixels*unit*depth;
     const box=slot.getBoundingClientRect();
     small=box.height*.63*18*unit;
     front.copy(camera.quaternion);
     end.set((box.left+box.width/2-w/2)*18*unit-small*.5*Math.sin(tilt),
         (h/2-box.top-box.height/2)*18*unit-small*.5*Math.cos(tilt),-18)
        .applyMatrix4(camera.matrixWorld);
-    head.copy(direction).multiplyScalar(.52*size).add(start).project(camera);
-    Object.assign(homeButton.style,{left:(head.x+1)*w/2+'px',top:(1-head.y)*h/2+'px',
-      width:'54px',height:Math.max(56,size/unit/depth*1.24)+'px'});
+    // One focus stop and one pointer target for the whole arrangement.
+    Object.assign(homeButton.style,{left:x+'px',top:y+'px',
+      width:Math.max(48,pixels*5.2)+'px',height:Math.max(48,pixels*(mobile?4.7:3.7))+'px'});
   }
   function pose(t,hover,camera=homeCamera){
     root.position.lerpVectors(start,end,t);
@@ -125,8 +159,13 @@ export function createDeskPin(scene,homeButton,slot){
     lines.value=1-T.MathUtils.smoothstep(t,.12,.76);
     if(solid.visible)trace(camera);
     rim.material.opacity=.55*lines.value;
-    locator.material.opacity=(.48+.22*hover)*lines.value;
-    locator.visible=lines.value>0;
+    const spread=1-T.MathUtils.smoothstep(t,0,.36);
+    scatter.visible=spread>0;
+    if(scatter.visible){
+      scatter.scale.setScalar(spread);
+      contact.opacity=spread;
+      for(const draw of fallen)draw(camera);
+    }
     shadow.material.opacity=(1-t)*(1-hover*.28);
     shadow.visible=t<1;
   }

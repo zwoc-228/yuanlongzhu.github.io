@@ -56,7 +56,7 @@
 #archive:is(:focus-visible,.expanded,.over) :is(span,svg){
   opacity:1;transform:none;transition-delay:.085s
 }
-#desk-info{position:fixed;translate:-50% -50%;pointer-events:auto;border-radius:50%;cursor:pointer}
+#desk-info{position:fixed;translate:-50% -50%;pointer-events:auto;border-radius:12%;cursor:pointer}
 .is-transitioning #desk-info{pointer-events:none}
 .page-actions{
   --slot:clamp(46px,3.3vw,54px);--count:2;
@@ -84,7 +84,7 @@
   position:fixed;inset:0;z-index:1;overflow-x:hidden;overflow-y:auto;
   overscroll-behavior:contain;touch-action:pan-y pinch-zoom;overflow-anchor:none;
   scrollbar-gutter:stable both-edges;scroll-padding-block:var(--nav-space) var(--end-space);
-  padding:var(--nav-space) var(--gutter) var(--end-space);background:var(--paper)
+  padding:var(--nav-space) var(--gutter) var(--end-space)
 }
 /* Give the reading controls a clear margin even on the last line of copy. */
 #detail-card,.reading-surface{
@@ -93,6 +93,21 @@
 .detail-open main::after{
   content:"";position:fixed;left:0;right:0;bottom:calc(var(--foot) + 61px);
   height:17px;background:linear-gradient(transparent,#fff);z-index:5;pointer-events:none
+}
+/* A single fixed sheet stays registered under the type during page turns.
+   Fade the ink at the dock and footer so the dots have no white seams. */
+body::after{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(circle,#7b705c36 .55px,transparent 1px) center top/21px 21px,#faf9f1;
+  opacity:0;transition:opacity .32s var(--ease)
+}
+.index.on-paper::after{opacity:1}
+.is-transitioning.on-paper::after{opacity:var(--arrival,0);transition:none}
+body.on-paper main::before,body.on-paper main::after{content:none}
+.on-paper .page-surface{
+  --fade:linear-gradient(transparent calc(var(--nav-space) - 22px),#000 var(--nav-space),
+                         #000 calc(100% - 18px),transparent);
+  -webkit-mask-image:var(--fade);mask-image:var(--fade)
 }
 .page-surface.leaving{z-index:2;pointer-events:none;overflow-y:hidden}
 .moving-cover{position:fixed;left:0;top:0;height:auto;display:block;pointer-events:none;transform-origin:0 0;z-index:4}
@@ -131,33 +146,41 @@
   color:var(--secondary)
 }
 .caption small{white-space:nowrap}
-/* The three indexes share the Design measure and the same top anchor. */
-.gallery.register{grid-template-columns:minmax(0,1fr);row-gap:0}
-/* One paper slip per essay, with the same folio on the reading spread. */
-.gallery.writings{
-  max-width:min(100%,70rem);row-gap:clamp(9px,1.45svh,19px);
-  padding-block:clamp(12px,3svh,42px);--line:clamp(72px,11.4svh,126px)
+/* Keep the work overview and the full project plates independent of cover size. */
+.gallery.designs{
+  max-width:min(100%,86vw,1660px);
+  row-gap:clamp(36px,3.55vw,64px)
 }
+@media(min-width:1160px){
+  .gallery.designs{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.designs .frame{border-radius:clamp(7px,.62vw,11px)}
+.designs .caption{gap:10px;padding-top:clamp(10px,.9vw,15px)}
+.designs .caption span{font-size:clamp(20px,1.55vw,27px);line-height:1.17}
+.designs .caption small{font-size:clamp(14px,1vw,17px)}
+
+.gallery.register{grid-template-columns:minmax(0,1fr);row-gap:0}
 .reading-row{display:flex;position:relative;align-items:center}
+/* A short contents column. The folio travels with the same title into the essay. */
+.gallery.writings{
+  width:max-content;max-width:100%;align-content:center;justify-items:start;
+  min-height:calc(94svh - var(--nav-space) - var(--end-space));
+  --line:clamp(64px,10svh,110px)
+}
 .writings .reading-row{
-  min-height:var(--line);padding:14px clamp(22px,4vw,66px);
-  gap:clamp(26px,4.2vw,72px);border-radius:clamp(12px,1.05vw,17px);
-  background:linear-gradient(112deg,#f6f4f0,#f8f8f6 72%,#f4f4f1);
-  transition:box-shadow .36s var(--ease),background-color .36s var(--ease)
+  min-height:var(--line);gap:clamp(26px,3vw,52px);border-radius:0;
+  transition:color .21s ease
 }
 .writings .reading-row::before,.manuscript h1::before{
   content:attr(data-folio);font:400 var(--label)/1.2 var(--type);
-  font-variant-numeric:tabular-nums lining-nums;color:#996043;letter-spacing:.025em
+  font-variant-numeric:tabular-nums lining-nums;color:#887b66;letter-spacing:.025em
 }
-.writings .reading-row::before{min-width:2ch}
-.writings .row-title,.writings .reading-row::before{z-index:1}
-.writings .reading-row::after{
-  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-  background:linear-gradient(104deg,#ff7c2229,#ffb9821a 33%,#fffbf533);
-  opacity:0;transition:opacity .32s var(--ease)
+.writings .reading-row::before{min-width:2ch;transition:color .21s ease;transform:translateY(.15em)}
+.writings .reading-row:focus-visible{color:#176e98}
+@media(hover:hover){
+  .writings .reading-row:hover{color:#176e98}
 }
-.writings .reading-row:is(:hover,:focus-visible)::after{opacity:1}
-.writings .reading-row:is(:hover,:focus-visible){box-shadow:0 4px 15px #633e1c0a}
+.writings .reading-row:is(:hover,:focus-visible)::before{color:inherit}
 
 .row-title{
   position:relative;display:block;width:fit-content;max-width:100%;
@@ -339,14 +362,15 @@ figcaption{margin-top:10px}
 }
 
 /* Keep navigation usable if WebGL is unavailable or the context is lost. */
-html[data-renderer=fallback] #scene{display:none}
-html[data-renderer=fallback] .home-labels{
-  display:flex;justify-content:space-evenly;align-items:center;pointer-events:auto
-}
-html[data-renderer=fallback] .index .home-labels{display:none}
+/* The flat fallback keeps the four entry points even after context loss. */
+.flat-pins,html[data-renderer=fallback] #scene{display:none}
 html[data-renderer=fallback] .object-label{
-  position:static;transform:none;width:clamp(72px,15vw,190px)!important;height:auto!important;aspect-ratio:.8
+  translate:-50% -50%;transform:none;pointer-events:auto;
+  width:min(12vw,26vh)!important;height:auto!important;aspect-ratio:.8
 }
+html[data-renderer=fallback] [data-category="0"]{left:17%!important;top:56%!important;rotate:-15deg}
+html[data-renderer=fallback] [data-category="1"]{left:40%!important;top:44%!important}
+html[data-renderer=fallback] [data-category="2"]{left:62%!important;top:44%!important;rotate:12deg}
 html[data-renderer=fallback] :is(.object-label,.model-dock button)::before{
   content:"";display:block;width:100%;height:100%;border-radius:3px;box-shadow:0 3px 12px #12203316
 }
@@ -379,13 +403,13 @@ html[data-renderer=fallback] :is([data-category="2"],[data-dock="2"])::before{ba
   }
   .page-surface{padding-inline:max(var(--gutter),env(safe-area-inset-left)) max(var(--gutter),env(safe-area-inset-right))}
   .gallery{grid-template-columns:minmax(0,1fr);row-gap:38px;max-width:100%}
-  .frame{aspect-ratio:1.22}
+  .gallery.designs{max-width:min(100%,510px)}
   .gallery.register{--line:clamp(62px,9.7svh,80px)}
   .row-title{font-size:28px}
   .row-title:lang(zh){font-size:24px}
   .manuscript{font-size:clamp(17px,4.5vw,19px);line-height:1.9;padding-inline:1vw}
   .manuscript h1{font-size:31px;margin-bottom:24px}
-  .writings .reading-row{padding-inline:clamp(18px,6vw,30px);gap:clamp(20px,6vw,34px)}
+  .writings .reading-row{gap:clamp(21px,6vw,34px)}
   .caption{gap:10px}
   .caption span{font-size:clamp(20px,5.2vw,24px)}
   .plates{--section:60px;--space:26px;max-width:100%}
@@ -407,8 +431,6 @@ html[data-renderer=fallback] :is([data-category="2"],[data-dock="2"])::before{ba
   figcaption{margin-top:7px}
   .caption-pair{gap:10px}
   .caption-pair span+span{text-align:right}
-  html[data-renderer=fallback] .home .home-labels{flex-direction:column;padding-bottom:55px}
-  html[data-renderer=fallback] .object-label{width:min(27vw,14vh)!important}
 }
 @media(max-width:370px){
   .project-facts{grid-template-columns:1fr}
@@ -487,11 +509,28 @@ cite,em{font-style:normal}
 .model-dock span{font-size:clamp(15px,1vw,18px)}
 .model-dock button::after{inset:-5px 0 -22px}
 .overview .work,.paper{transition:color .25s var(--ease)}
-html[data-renderer=fallback] #desk-info{left:min(93%,100% - 28px)!important;top:65%!important;width:44px;height:48px}
-html[data-renderer=fallback] :is(#desk-info,#dock-info)::before{
-  content:"";display:block;margin:auto;width:20px;height:34px;
+html[data-renderer=fallback] #desk-info{
+  --pin-size:clamp(15px,2.7vw,50px);left:84%!important;top:56%!important;
+  width:calc(5 * var(--pin-size))!important;height:calc(3.65 * var(--pin-size))!important
+}
+html[data-renderer=fallback] .flat-pins{display:block;pointer-events:none}
+html[data-renderer=fallback] :is(#desk-info,#dock-info)::before,
+html[data-renderer=fallback] .flat-pins i{
+  content:"";display:block;position:absolute;left:50%;top:50%;translate:-50% -50%;
+  height:var(--pin-size,63%);width:auto;aspect-ratio:.52;
   background:#d1432a;transform:rotate(21deg);box-shadow:none;
   clip-path:polygon(13% 0,87% 0,87% 14%,74% 18%,76% 49%,100% 66%,55% 66%,50% 100%,45% 66%,0 66%,24% 49%,26% 18%,13% 14%)
+}
+html[data-renderer=fallback] .flat-pins i:nth-child(1){left:22%;top:22%;transform:rotate(41deg)}
+html[data-renderer=fallback] .flat-pins i:nth-child(2){left:77%;top:36%;transform:rotate(100deg)}
+html[data-renderer=fallback] .flat-pins i:nth-child(3){left:19%;top:72%;transform:rotate(-114deg)}
+html[data-renderer=fallback] .flat-pins i:nth-child(4){left:69%;top:80%;transform:rotate(126deg)}
+@media(max-aspect-ratio:1/1){
+  html[data-renderer=fallback] .object-label{width:min(25vw,10vh)!important}
+  html[data-renderer=fallback] [data-category="0"]{left:42%!important;top:16%!important}
+  html[data-renderer=fallback] [data-category="1"]{left:58%!important;top:36%!important}
+  html[data-renderer=fallback] [data-category="2"]{left:58%!important;top:57%!important}
+  html[data-renderer=fallback] #desk-info{--pin-size:min(7.5vw,3.9vh);left:42%!important;top:78%!important}
 }
 @media(max-width:480px){
   .model-dock{gap:0}

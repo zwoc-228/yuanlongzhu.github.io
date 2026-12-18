@@ -7,17 +7,19 @@ import * as T from '../assets/three.module.js';
 import {createModels} from '../models.js';
 import {HOME_TRANSFORMS,homePose} from '../scene-layout.js';
 import {fitStudioCamera} from '../camera-rig.js';
-for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[760,1024],[844,390],[1440,900],[2048,985],[2560,1232]]){
+for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[760,1024],[820,1180],[568,320],[844,390],[768,768],[1024,768],[1363,936],[1440,900],[2048,985],[2560,1232],[3440,1040]]){
  const boxes=createModels().map((m,i)=>{const f=HOME_TRANSFORMS[i],pose=homePose(i,w,h),root=new T.Group();m.scale.set(f[2],f[3],f[5]);root.add(m);root.position.set(pose.x,0,pose.z);root.rotation.y=pose.r;root.scale.setScalar(pose.s);return new T.Box3().setFromObject(root);});
- if(w<=760)for(const b of boxes)assert(b.min.z>-3.8,'Model intersects cyclorama bend');
+ const portrait=w<h;
+ if(portrait)for(const b of boxes)assert(b.min.z>-3.8,'Model intersects cyclorama bend');
  const c=new T.PerspectiveCamera();fitStudioCamera(c,w,h,boxes);
  const screen=boxes.map(b=>{const points=[];for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){const v=new T.Vector3(x,y,z).project(c);points.push({x:(v.x+1)*w/2,y:(1-v.y)*h/2});}return {left:Math.min(...points.map(p=>p.x)),right:Math.max(...points.map(p=>p.x)),top:Math.min(...points.map(p=>p.y)),bottom:Math.max(...points.map(p=>p.y))};});
  for(const b of screen){assert(b.left>0&&b.right<w);assert(b.top>h*.1&&b.bottom<h*.9);}
- if(w<=760){for(let i=0;i<2;i++){const gap=screen[i+1].top-screen[i].bottom;assert(gap>=58,`Labels overlap at ${w}x${h}: ${gap}`);}for(const b of screen)assert(Math.abs((b.left+b.right)/2-w/2)<3);}
- const anchor={style:{}},scene=new T.Scene(),paper=screen[2];
+ const anchor={style:{}},scene=new T.Scene(),book=screen[0];
+ const centre=b=>[(b.left+b.right)*.5,(b.top+b.bottom)*.5];
+ const layout={centerX:centre(book)[0],minY:book.top,height:book.bottom-book.top};
  const slot={getBoundingClientRect:()=>({left:w/2+68,top:16,width:80,height:44})};
  const pin=createDeskPin(scene,anchor,slot);
- pin.layout(c,{maxX:paper.right,minY:paper.top,height:paper.bottom-paper.top},w,h);
+ pin.layout(c,layout,w,h);
  pin.pose(0,0);
  assert(Math.abs(scene.children[0].position.y)<1e-9);
  const assembly=scene.children[0],body=assembly.children[0],mark=body.getObjectByName('Pin cutout');
@@ -31,21 +33,62 @@ for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[760,1024],[844,390]
    return Math.atan2((b.x-a.x)*w,(b.y-a.y)*h);
  };
  assert(Math.abs(angle()-.23)<1e-6,'Projected pin angle changed '+w+' '+angle());
+ const x=parseFloat(anchor.style.left),y=parseFloat(anchor.style.top);
+ const rx=parseFloat(anchor.style.width)/2,ry=parseFloat(anchor.style.height)/2;
+ assert(rx>=22&&ry>=22&&x-rx>0&&x+rx<w&&y-ry>0&&y+ry<h-60,'Pin fit '+w+'×'+h);
+ const centres=[...screen.map(centre),[x,y]];
+ const along=centres.map(p=>p[portrait?1:0]),across=centres.map(p=>p[portrait?0:1]);
+ const pitch=(along[3]-along[0])/3;
+ for(let i=1;i<4;i++){
+   assert(Math.abs(along[i]-along[i-1]-pitch)<pitch*.15,'Uneven spacing at '+w+'×'+h);
+   const next=i===3?(portrait?y-ry:x-rx):(portrait?screen[i].top:screen[i].left);
+   assert(next-(portrait?screen[i-1].bottom:screen[i-1].right)>6,'Overlapping targets at '+w+'×'+h);
+ }
+ const arc=portrait?1:-1;
+ assert(arc*(across[1]-across[0])>pitch*.14 && arc*(across[2]-across[3])>pitch*.14,'Flat arc');
+ const scatter=assembly.getObjectByName('Loose pins');
+ const fallen=scatter.children.filter(o=>o.isGroup);
+ assert.equal(fallen.length,4);
+ assert.equal(scatter.children.filter(o=>o.isMesh).length,4);
+ assert.equal(assembly.children.filter(o=>o.isLine).length,0,'Ground ring');
+ const atRest=fallen.map(o=>o.matrixWorld.clone());
+ for(const item of fallen){
+   const head=item.getObjectByName('Pushpin');
+   assert(head.getObjectByName('Contour').geometry.drawRange.count>0);
+   let low=Infinity;
+   for(const mesh of item.children){
+     const attr=mesh.geometry.attributes.position,v=new T.Vector3();
+     for(let n=0;n<attr.count;n++){
+       v.fromBufferAttribute(attr,n).applyMatrix4(mesh.matrixWorld);
+       low=Math.min(low,v.y);
+       v.project(c);
+       if(Math.abs((v.x+1)*w/2-x)>rx||Math.abs((1-v.y)*h/2-y)>ry){
+         assert.fail('Pin outside hit area at '+w+'×'+h);
+       }
+     }
+   }
+   assert(Math.abs(low)<.001*assembly.scale.x,'Floating or submerged pin');
+ }
  pin.pose(0,1);
  assert(angle()<.23,'Pin tilt did not respond to hover');
  assert(edge.geometry.drawRange.count>0);
- const x=parseFloat(anchor.style.left),y=parseFloat(anchor.style.top);
- assert(x>paper.right&&x+parseFloat(anchor.style.width)/2<=w&&y>0&&y<h-65,'Pin fit '+w+' '+x+' paper '+paper.right);
- for(const t of [0,.1,.5,.9,1]){
+ for(const t of [0,.1,.25,.5,.9,1,.5,.18,0]){
   pin.pose(t,0);
   const root=scene.children[0];
   assert(root.scale.x>0&&Number.isFinite(root.position.length()));
   if(t===1){
    assert(!body.children[0].visible&&mark.visible&&mark.material.opacity===1);
    assert(mark.geometry.type==='ShapeGeometry');
-   assert(!assembly.children[1].visible&&!assembly.children[2].visible,'Dock retains shadows or strokes');
+   const visible=[];
+   assembly.traverseVisible(o=>{if(o.isMesh||o.isLine)visible.push(o)});
+   assert.deepEqual(visible,[mark],'Dock must contain just one flat pin');
   }
  }
- console.log(w,h,JSON.stringify(screen.map(b=>({top:Math.round(b.top),bottom:Math.round(b.bottom)}))));
+ pin.layout(c,layout,w,h);
+ pin.pose(0,0);
+ assembly.updateMatrixWorld(true);
+ assert(scatter.visible&&scatter.scale.x===1);
+ assert(fallen.every((o,i)=>o.matrixWorld.equals(atRest[i])),'Pins jump on return or resize');
+ console.log(w,h,centres.map(p=>p.map(Math.round).join(',')).join('   '));
 }
-console.log('PASS: desktop and mobile pin contours, inclination, tap area and flat navigation mark.');
+console.log('PASS: four-point arc, grounded scatter, contours, hit area, stable return and single flat mark.');

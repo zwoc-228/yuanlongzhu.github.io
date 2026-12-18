@@ -49,7 +49,7 @@ function heading(panel,record){
   const box=el.getBoundingClientRect();
   const css=getComputedStyle(el);
   if(!box.width||!box.height||box.top<parseFloat(getComputedStyle(panel).paddingTop)-1||box.bottom>innerHeight-76)return null;
-  return {el,x:box.left+box.width/2,y:box.top+box.height/2,size:parseFloat(css.fontSize)};
+  return {el,x:box.left+box.width/2,y:box.top+box.height/2,size:parseFloat(css.fontSize),color:css.color};
 }
 function cancel(){stopMotion?.()}
 
@@ -134,6 +134,7 @@ export function changePage(previous,next,back,commit){
     startTitle.el.style.visibility=endTitle.el.style.visibility='hidden';
     main.append(flight);
     const frames=[startTitle,endTitle].map(p=>({
+      color:p.color,
       transform:'translate('+p.x+'px,'+p.y+'px) translate(-50%,-50%) scale('+p.size/size+')'
     }));
     last=animate(flight,frames,440,0,'cubic-bezier(.33,.04,.16,1)');

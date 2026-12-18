@@ -40,7 +40,7 @@ function bibliography(compact){
 
 export function renderIndex(selected,onOpen){
   const all=selected===3;
-  const gallery=element('div',all?'gallery overview':['gallery register writings','gallery','gallery register research'][selected]);
+  const gallery=element('div',all?'gallery overview':['gallery register writings','gallery designs','gallery register research'][selected]);
   gallery.dataset.section=(names[selected]||'Work').toLowerCase();
   for(const group of all?[0,1,2]:[selected]){
     const section=all?element('section','collection'):gallery;
@@ -256,6 +256,8 @@ export function renderView(route,onOpen,{initial,keyboardNav,previous}){
   document.body.classList.toggle('home',home);
   document.body.classList.toggle('index',!home);
   document.body.classList.toggle('detail-open',!!record);
+  // The last spread is still visible while the objects return to the desk.
+  document.body.classList.toggle('on-paper',(home?previous?.selected:selected)===0);
   $('#home-labels').inert=!home;
   $('#scene').inert=!home;
   document.querySelectorAll('[data-dock]').forEach((button,i)=>{
