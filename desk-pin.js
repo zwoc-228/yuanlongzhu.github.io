@@ -1,5 +1,6 @@
 import * as T from './assets/three.module.js';
-import {placeOnDesk} from './scene-layout.js';
+import {placeOnDesk,restProfile,deskRatio} from './scene-layout.js';
+import {depthSlope} from './camera-rig.js';
 
 const profile=[[0,.34],[.224,.34],[.235,.352],[.234,.377],[.22,.397],[.152,.444],
   [.125,.477],[.114,.52],[.105,.811],[.12,.85],[.171,.867],[.18,.883],
@@ -63,12 +64,11 @@ export function createDeskPin(scene,homeButton,slot){
   const scatter=new T.Group();
   scatter.name='Loose pins';
   root.add(scatter);
-  const vary=range=>(Math.random()-.5)*2*range;
-  // Sample four separated patches only once. A resize or a back gesture
-  // must reproduce the same arrangement, including the contact shadows.
-  const fallen=[[-1.10,-1.47,-.51],[1.23,-.72,.47],[-1.25,.98,2.64],[.80,1.68,1.04]]
-    .map(([x,z,a])=>{
-      x+=vary(.12);z+=vary(.14);a+=vary(.22);
+  // Mirror the four resting pins around a single upright pin.
+  const angle=.60;
+  const fallen=[[-1,-1,angle-Math.PI],[1,-1,-angle],[-1,1,Math.PI-angle],[1,1,angle]]
+    .map(([col,row,a])=>{
+      const x=col*1.17,z=row*1.72;
       const axis=new T.Vector3(Math.cos(a),sideSlope,Math.sin(a)).normalize();
       const lying=new T.Group();
       const head=new T.Mesh(cap.geometry,resin);
@@ -86,7 +86,7 @@ export function createDeskPin(scene,homeButton,slot){
 
   const start=new T.Vector3(),end=new T.Vector3();
   const up=new T.Quaternion(),front=new T.Quaternion(),lean=new T.Quaternion();
-  const direction=new T.Vector3();
+
   const tilt=.36,docked=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-tilt);
   let size,small,pixels;
   // Project each handle once at rest. Keep its hover region still as it rises.
@@ -99,32 +99,26 @@ export function createDeskPin(scene,homeButton,slot){
     }
     return best;
   }
-  // Sample each lathed part at its actual angle. The solid pins, including
-  // their needles, determine the centre independently of the random scatter.
-  scatter.updateMatrixWorld(true);
-  const outline=[];
-  for(const group of scatter.children.filter(o=>o.isGroup)){
-    for(const mesh of group.children){
-      const pos=mesh.geometry.attributes.position;
-      for(let n=0;n<pos.count;n+=6)outline.push(new T.Vector3().fromBufferAttribute(pos,n).applyMatrix4(mesh.matrixWorld));
-    }
+  // Move the rows, keeping each pin and its shadow at their natural proportions.
+  const span=restProfile(scatter).getSize(new T.Vector2());
+  const inset=(span.x*deskRatio-span.y)/(2*depthSlope);
+  for(const {lying,shade} of fallen){
+    const shift=Math.sign(shade.position.z)*inset;
+    lying.position.z+=shift;
+    shade.position.z+=shift;
   }
+  const outline=restProfile(scatter);
+  const mid=box=>(box.max.y+box.min.y)/2;
+  const centreZ=(mid(outline)-mid(restProfile(solid)))/depthSlope;
+  shadow.position.z+=centreZ;
   function layout(camera,target,w,h){
-    const mobile=w<h;
     const {x,y}=target;
-    const unit=2*Math.tan(T.MathUtils.degToRad(camera.fov/2))/h;
-    const aligned=placeOnDesk(camera,w,h,target,outline,0,target.size,target.size*.24*unit*camera.position.length());
+    const unit=(camera.top-camera.bottom)/h;
+    const aligned=placeOnDesk(camera,w,h,target,outline);
     start.set(aligned.x,0,aligned.z);
     size=aligned.s;
-    // Compensate for the perspective at the right edge. The projected
-    // incline is 13 degrees even when the phone camera looks down steeply.
-    const eye=start.clone().applyMatrix4(camera.matrixWorldInverse),depth=-eye.z;
-    const c=camera.matrixWorld.elements[5],s=-camera.matrixWorld.elements[6];
-    const rake=mobile?.54:.045,d=s-c*rake;
-    direction.set(Math.tan(.23)*(c+s*rake+eye.y*d/depth)-eye.x*d/depth,1,-rake).normalize();
-    lean.setFromUnitVectors(vertical,direction);
-    pixels=size/(unit*depth);
-    centres[0].copy(direction).multiplyScalar(.62);
+    pixels=size/unit;
+    centres[0].set(0,.62,centreZ);
     fallen.forEach(({rest,lying},i)=>{
       centres[i+1].set(0,.62,0).applyQuaternion(rest).add(lying.position);
     });
@@ -134,10 +128,10 @@ export function createDeskPin(scene,homeButton,slot){
     }
 
     const box=slot.getBoundingClientRect();
-    small=box.height*.63*18*unit;
+    small=box.height*.63*unit;
     front.copy(camera.quaternion);
-    end.set((box.left+box.width/2-w/2)*18*unit-small*.5*Math.sin(tilt),
-        (h/2-box.top-box.height/2)*18*unit-small*.5*Math.cos(tilt),-18)
+    end.set((box.left+box.width/2-w/2)*unit-small*.5*Math.sin(tilt),
+        (h/2-box.top-box.height/2)*unit-small*.5*Math.cos(tilt),-camera.position.length())
        .applyMatrix4(camera.matrixWorld);
     // One focus stop and one pointer target for the whole arrangement.
     Object.assign(homeButton.style,{left:x+'px',top:y+'px',
@@ -151,7 +145,7 @@ export function createDeskPin(scene,homeButton,slot){
     root.scale.setScalar(T.MathUtils.lerp(size,small,t));
     pin.quaternion.slerpQuaternions(lean,docked,t);
     pin.rotateZ(.08*hover*(1-t));
-    pin.position.y=hover*.125*(1-t);
+    pin.position.set(0,hover*.125*(1-t),centreZ*(1-t));
     const flat=T.MathUtils.smoothstep(t,.88,.995);
     // Magnify around the centre of the flat mark, not the pin tip.
     const extra=.075*hover*flat;

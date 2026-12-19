@@ -48,8 +48,8 @@ for(const [w,h] of [[390,844],[768,1024],[1024,768],[1440,900],[1920,1080]]){
    root.rotation.y=pose.r;
    return new T.Box3().setFromObject(root);
  });
- const c=new T.PerspectiveCamera();
- fitStudioCamera(c,w,h,boxes);
+ const c=new T.OrthographicCamera();
+ fitStudioCamera(c,w,h);
  for(const box of boxes){
    for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){
      const pt=new T.Vector3(x,y,z).project(c);
@@ -57,8 +57,7 @@ for(const [w,h] of [[390,844],[768,1024],[1024,768],[1440,900],[1920,1080]]){
    }
  }
  const blocksPose=homePose(1,w,h);
- const viewAngle=Math.atan2(-blocksPose.x,c.position.z-blocksPose.z);
- assert(Math.abs(viewAngle-blocksPose.r)<.08,'Blocks should face the camera');
+ assert.equal(blocksPose.r,0,'Blocks should face the camera');
  const transition=new T.Vector3(0,-.016,-3.8).project(c);
  console.log(`${w}x${h}: objects fit; cove starts at ${Math.round((1-transition.y)*h/2)}px`);
 }
@@ -77,6 +76,7 @@ const advance=new Function('T','models','reduced','hoveredModel','partIndex=1',`
  return false;
 `);
 const groups=createModels().map(m=>new T.Group().add(m));
+posePaper(groups[2].children[0]);
 const pieces=groups[1].children[0].children.map(m=>[m,m.position.y]);
 for(const selected of [0,1,2,-1]){
  assert(advance(T,groups,false,selected));
@@ -85,7 +85,7 @@ for(const selected of [0,1,2,-1]){
  let high=0;
  for(let j=0;j<cover.count;j++)high=Math.max(high,cover.getY(j));
  assert(selected===0?high>.7:high<.33);
- assert.equal(groups[2].children[0].children[1].rotation.y,.042+(selected===2?.16:0));
+ assert.equal(groups[2].children[0].children[1].rotation.y,selected===2?.16:0);
  assert(groups.every(g=>g.position.y===0));
 }
 assert(advance(T,groups,true,1));
@@ -154,9 +154,9 @@ for(const root of flat){
 }
 for(const [w,h] of [[390,844],[1363,936],[2048,990]]){
  const current=homePose(1,w,h);
- // In the four-object arc the blocks turn only enough to face the camera.
+ // The three groups keep parallel edges in portrait and landscape.
  assert(current.z<(w<h?7.18:.56));
- assert(Math.abs(current.r)<.14);
+ assert([0,1,2].every(i=>homePose(i,w,h).r===0));
  for(const t of [0,.5,1]){
    ink.update(t,1,w,h);
    const uniforms=ink.groups[1].children[0].children[0].material.uniforms;
@@ -280,10 +280,11 @@ for(const [width,height] of [[1440,900],[390,844]]){
    root.position.set(pose.x,0,pose.z);root.rotation.y=pose.r;root.scale.setScalar(pose.s);
    root.updateMatrixWorld(true);
  });
- fitStudioCamera(eye,width,height,combined.map(r=>new T.Box3().setFromObject(r.children[0])));
- const move=makePointer(T,combined,eye,width,height);
+ const studioEye=new T.OrthographicCamera();
+ fitStudioCamera(studioEye,width,height);
+ const move=makePointer(T,combined,studioEye,width,height);
  const parts=combined[1].children[0].children;
- const localHit=(part,x,z)=>new T.Vector3(x,part.geometry.boundingBox.max.y,z).applyMatrix4(part.matrixWorld).project(eye);
+ const localHit=(part,x,z)=>new T.Vector3(x,part.geometry.boundingBox.max.y,z).applyMatrix4(part.matrixWorld).project(studioEye);
  const targets=parts.map(part=>localHit(part,0,0));
  for(const j of [0,2,3,1]){
    const part=parts[j];
@@ -296,12 +297,12 @@ for(const [width,height] of [[1440,900],[390,844]]){
    assert(part.rotation.z<0&&part.rotation.x<pitch);
    assert(Math.max(Math.abs(part.rotation.x),Math.abs(part.rotation.z))<.05);
    grounding.update(0);
-   mixed.update(0,1,width,height,eye);
+   mixed.update(0,1,width,height,studioEye);
    const u=grounding.meshes[1].material.uniforms;
    parts.forEach((item,k)=>{
      assert.equal(item.position.y,item.userData.baseY+(k===j?.19:0));
      if(k!==j)assert(item.rotation.x===0&&item.rotation.z===0);
-     if(item.name!=='Mist')checkBoundary(item,eye);
+     if(item.name!=='Mist')checkBoundary(item,studioEye);
      const pt=new T.Vector3(.49,item.geometry.boundingBox.min.y,-.64).applyMatrix4(item.matrix).applyMatrix4(mixed.groups[1].matrix);
      const height=pt.y-.002;
      pt.y=0;pt.applyMatrix4(u.invPlan.value[k]);
@@ -315,9 +316,9 @@ for(const [width,height] of [[1440,900],[390,844]]){
  for(const part of parts)assert(part.position.y===part.userData.baseY&&!part.rotation.x&&!part.rotation.z);
  for(const index of [0,1,2,-1]){
    assert(advance(T,combined,false,index));
-   mixed.update(0,1,width,height,eye);
+   mixed.update(0,1,width,height,studioEye);
    for(const group of mixed.groups)for(const mesh of group.children){
-     if(mesh.name!=='Mist')checkBoundary(mesh,eye);
+     if(mesh.name!=='Mist')checkBoundary(mesh,studioEye);
    }
  }
 }

@@ -1,23 +1,13 @@
-import * as T from './assets/three.module.js';
-
-export function fitStudioCamera(camera,width,height,homeBoxes=[]){
- const aspect=width/Math.max(1,height),mobile=width<height;
- const referenceAspect=1672/941,referenceFov=T.MathUtils.degToRad(27);
- camera.aspect=aspect;
- camera.fov=mobile?38:T.MathUtils.clamp(T.MathUtils.radToDeg(2*Math.atan(Math.tan(referenceFov/2)*referenceAspect/aspect)),22.6,27);
- const target=new T.Vector3(0,mobile?0:.18,mobile?8.48:0);
- camera.position.set(0,mobile?14:9.4,mobile?17:14.2);
- camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
- const direction=camera.position.clone().sub(target).normalize();
- const v=new T.Vector3();
- // The portrait column reserves its lowest interval for the pin group.
- for(let step=0;step<300;step++){
-  let fits=true;
-  for(const b of homeBoxes)for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){
-   v.set(x,y,z).project(camera);
-   if(Math.abs(v.x)>(mobile?.86:.916)||v.y>.79||v.y<(mobile?-.58:-.77))fits=false;
-  }
-  if(fits)break;
-  camera.position.addScaledVector(direction,.2);camera.updateMatrixWorld(true);
- }
+// Parallel projection keeps all four samples at the same viewing angle.
+// Display scale comes from the screen slots, independent of camera distance.
+export const depthSlope=.6,verticalSlope=.8;
+export function fitStudioCamera(camera,width,height){
+ const aspect=width/Math.max(1,height);
+ const half=aspect<1?Math.max(10,1.9/aspect):Math.max(4.2,7.1/aspect);
+ camera.top=half;camera.bottom=-half;
+ camera.left=-half*aspect;camera.right=half*aspect;
+ camera.position.set(0,depthSlope,verticalSlope).multiplyScalar(32);
+ camera.lookAt(0,0,0);
+ camera.updateProjectionMatrix();
+ camera.updateMatrixWorld(true);
 }

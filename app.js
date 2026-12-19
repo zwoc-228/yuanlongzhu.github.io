@@ -5,7 +5,7 @@ import { createInkModels } from './ink.js';
 import { createStudioEnvironment } from './studio-environment.js';
 import { createContactShadows } from './contact-shadows.js';
 import { createModels } from './models.js';
-import { HOME_TRANSFORMS, homePose, posePaper, deskSlots, restCorners, placeOnDesk } from './scene-layout.js';
+import { HOME_TRANSFORMS, homePose, posePaper, deskSlots, restProfile, placeOnDesk } from './scene-layout.js';
 import {INFO, resolveRoute, indexPath, projectPath} from './content-data.js';
 import {rememberView, activateEntry, pushView, renderView} from './ui-view.js';
 import {bindFooter} from './footer.js';
@@ -50,13 +50,11 @@ const pinLifts=new Float32Array(5);
 function drawFrame() {
   if (!renderer || !scene || !camera) return;
   // Every surface uses the same world matrices and camera for this frame.
-  const moving=state==='index'||transition;
-  const activeCamera=moving?planCamera:camera;
-  if(ink)ink.update(dockAmount,renderer.getPixelRatio(),innerWidth,innerHeight,activeCamera);
+  if(ink)ink.update(dockAmount,renderer.getPixelRatio(),innerWidth,innerHeight,camera);
   if(contactShadows)syncContactShadows();
   deskPin?.pose(dockAmount,pinLifts);
   renderer.setRenderTarget(null);
-  renderer.render(scene,activeCamera);
+  renderer.render(scene,camera);
 }
 
 function getProjectedScreenBox(box) {
@@ -192,15 +190,10 @@ function pickModel(e){
 }
 
 // The home and dock share geometry, materials and the same WebGL context.
-// Match the two projections at the plane through the middle of the desk.
-let dockAmount=0,planCamera;
+let dockAmount=0;
 function getTargets(){
- const depth=18,half=depth*Math.tan(T.MathUtils.degToRad(camera.fov/2));
- const unit=2*half/innerHeight;
+ const depth=camera.position.length(),unit=(camera.top-camera.bottom)/innerHeight;
  const top=camera.quaternion.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2));
- planCamera=camera.clone();
- const ortho=new T.Matrix4().makeOrthographic(-half*camera.aspect,half*camera.aspect,half,-half,.1,200);
- planCamera.userData.ortho=ortho.elements.slice();
  return models.map((root,i)=>{
    const slot=document.querySelector('[data-dock="'+i+'"]').getBoundingClientRect();
    const destination=new T.Vector3((slot.left+slot.width/2-innerWidth/2)*unit,
@@ -208,14 +201,11 @@ function getTargets(){
    const scale=unit*Math.min(slot.width,slot.height)*.73/3.256;
    const h=home[i];
    return {destination,scale,top,origin:new T.Vector3(h.x,0,h.z),
-    orientation:new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),h.r),size:h.s};
+    orientation:new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),h.r),size:h.s,depth:h.depth??h.s};
  });
 }
 function poseDock(amount,targets){
  dockAmount=amount;
- const p=planCamera.projectionMatrix,ortho=planCamera.userData.ortho;
- for(let j=0;j<16;j++)p.elements[j]=T.MathUtils.lerp(camera.projectionMatrix.elements[j]/18,ortho[j],amount);
- planCamera.projectionMatrixInverse.copy(p).invert();
  models.forEach((root,i)=>{
    const t=targets[i];
    const move=amount,turn=1-(1-amount)**1.32;
@@ -223,7 +213,9 @@ function poseDock(amount,targets){
    root.position.lerpVectors(t.origin,t.destination,move);
    root.quaternion.slerpQuaternions(t.orientation,t.top,turn);
    root.userData.planScale=t.scale;
-   root.scale.setScalar(T.MathUtils.lerp(t.size,t.scale*(root.userData.zoom??1),shrink));
+   const icon=t.scale*(root.userData.zoom??1);
+   const yz=T.MathUtils.lerp(t.depth,icon,shrink);
+   root.scale.set(T.MathUtils.lerp(t.size,icon,shrink),yz,yz);
    root.children[0].rotation.set(0,0,0);
    if(i===2)posePaper(root.children[0],root.userData.open,amount);
  });
@@ -339,7 +331,7 @@ function updateHomeComposition(poses){
  homeHeaderBoxes=models.map((root,i)=>{
   const saved={p:root.position.clone(),s:root.scale.clone(),q:root.quaternion.clone()};
   if(i===2)posePaper(root.children[0]);
-  const h=home[i];root.position.set(h.x,0,h.z);root.scale.setScalar(h.s);root.rotation.set(0,h.r,0);root.updateMatrixWorld(true);
+  const h=home[i];root.position.set(h.x,0,h.z);root.scale.set(h.s,h.depth??h.s,h.depth??h.s);root.rotation.set(0,h.r,0);root.updateMatrixWorld(true);
   const box=i===1?restingBlocks(root.children[0]):new T.Box3().setFromObject(root.children[0]);
   if(i===2)posePaper(root.children[0],root.userData.open,dockAmount);
   if(state!=='home'||transition){root.position.copy(saved.p);root.scale.copy(saved.s);root.quaternion.copy(saved.q);root.updateMatrixWorld(true);}
@@ -353,15 +345,9 @@ function layout(request = true) {
   if (!camera || !renderer) return;
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
-  updateHomeComposition();
-
-  fitStudioCamera(camera, w, h, homeHeaderBoxes);
+  fitStudioCamera(camera,w,h);
   const slots=deskSlots(w,h);
-  updateHomeComposition(models.map((root,i)=>{
-    const slot=slots[i],pose=home[i];
-    return placeOnDesk(camera,w,h,slot,root.userData.corners,pose.r,
-      slot.size,pose.s);
-  }));
+  updateHomeComposition(models.map((root,i)=>placeOnDesk(camera,w,h,slots[i],root.userData.profile)));
   deskPin.layout(camera,slots[3],w,h);
   if(transition){
     // Keep the same clock while reprojecting during a resize.
@@ -600,7 +586,8 @@ async function init() {
 
     scene = new T.Scene();
     renderer.setClearColor(0,0);
-    camera = new T.PerspectiveCamera(27, innerWidth / Math.max(1, innerHeight), .1, 200);
+    camera = new T.OrthographicCamera(-1,1,1,-1,.1,200);
+    fitStudioCamera(camera,innerWidth,innerHeight);
     // Size and aim the renderer before any runtime client can request a frame.  This
     // removes the old 300×150 default-canvas stretch that appeared as horizontal bands.
     renderer.setSize(innerWidth, innerHeight, false);
@@ -631,7 +618,7 @@ async function init() {
       const f = HOME_TRANSFORMS[i]; m.scale.set(f[2], f[3], f[5]);
       const root = new T.Group(); root.add(m); root.position.set(f[0], 0, f[1]); root.rotation.y = f[4];
       if(i===2)posePaper(m);
-      root.userData.corners=restCorners(root);
+      root.userData.profile=restProfile(root);
       models[i] = root; home.push({ x: f[0], z: f[1], r: f[4] }); scene.add(root);
     });
     updateHomeComposition();

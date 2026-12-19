@@ -370,13 +370,18 @@ figcaption{margin-top:10px}
 
 /* The flat fallback keeps the four entry points even after context loss. */
 .flat-pins,html[data-renderer=fallback] #scene{display:none}
+html[data-renderer=fallback]{
+  --desk-pitch:min(22.4vw,53.5vh);
+  --desk-size:calc(.625 * var(--desk-pitch))
+}
 html[data-renderer=fallback] .object-label{
   translate:-50% -50%;transform:none;pointer-events:auto;
-  width:min(12vw,26vh)!important;height:auto!important;aspect-ratio:.8
+  width:var(--desk-size)!important;height:calc(.87 * var(--desk-size))!important;
+  top:50%!important;left:calc(50% + var(--slot) * var(--desk-pitch))!important
 }
-html[data-renderer=fallback] [data-category="0"]{left:16.4%!important;top:50%!important;rotate:-15deg}
-html[data-renderer=fallback] [data-category="1"]{left:38.8%!important;top:50%!important}
-html[data-renderer=fallback] [data-category="2"]{left:61.2%!important;top:50%!important;rotate:12deg}
+html[data-renderer=fallback] [data-category="0"]{--slot:-1.5}
+html[data-renderer=fallback] [data-category="1"]{--slot:-.5}
+html[data-renderer=fallback] [data-category="2"]{--slot:.5}
 html[data-renderer=fallback] :is(.object-label,.model-dock :is(button,a))::before{
   content:"";display:block;width:100%;height:100%;border-radius:3px;box-shadow:0 3px 12px #12203316
 }
@@ -387,7 +392,10 @@ html[data-renderer=fallback] :is([data-category="1"],[data-dock="1"])::before{
              linear-gradient(#a7cfd4 47%,transparent 47% 53%,#b5b5ba 53%) right/47% 100% no-repeat;box-shadow:none
 }
 html[data-renderer=fallback] :is([data-category="2"],[data-dock="2"])::before{background:#f0f1f4;transform:rotate(-4deg);box-shadow:-3px -2px 0 #d5d8dc,1px 3px 9px #2434461c}
-html[data-renderer=fallback] [data-category="2"]::before{translate:9% 8%;box-shadow:-2.5vmin -2vmin 0 #d5d8dc,1px 3px 9px #2434461c}
+html[data-renderer=fallback] .object-label[data-category="2"]::before{
+  position:absolute;top:14%;left:18%;width:82%;height:86%;transform:none;
+  box-shadow:calc(-.18 * var(--desk-size)) calc(-.1218 * var(--desk-size)) 0 #d5d8dc,1px 3px 9px #2434461c
+}
 
 @media(min-width:1021px) and (min-aspect-ratio:17/10){
   .opening>.art{max-width:max(280px,43svh)}
@@ -540,8 +548,8 @@ cite,em{font-style:normal}
 .model-dock span{font-size:clamp(15px,1vw,18px)}
 .page-surface a:is(:focus-visible,:active) :is(.caption small,.english-title){color:inherit}
 html[data-renderer=fallback] #desk-info{
-  --pin-size:clamp(15px,2.7vw,50px);left:83.6%!important;top:50%!important;
-  width:calc(5 * var(--pin-size))!important;height:calc(3.65 * var(--pin-size))!important
+  --pin-size:calc(.29 * var(--desk-size));left:calc(50% + 1.5 * var(--desk-pitch))!important;top:50%!important;
+  width:var(--desk-size)!important;height:calc(.87 * var(--desk-size))!important
 }
 html[data-renderer=fallback] .flat-pins{display:block;pointer-events:none}
 html[data-renderer=fallback] :is(#desk-info,#dock-info)::before,
@@ -551,16 +559,21 @@ html[data-renderer=fallback] .flat-pins i{
   background:#d1432a;transform:rotate(21deg);box-shadow:none;
   clip-path:polygon(13% 0,87% 0,87% 14%,74% 18%,76% 49%,100% 66%,55% 66%,50% 100%,45% 66%,0 66%,24% 49%,26% 18%,13% 14%)
 }
-html[data-renderer=fallback] .flat-pins i:nth-child(1){left:22%;top:22%;transform:rotate(41deg)}
-html[data-renderer=fallback] .flat-pins i:nth-child(2){left:77%;top:36%;transform:rotate(100deg)}
-html[data-renderer=fallback] .flat-pins i:nth-child(3){left:19%;top:72%;transform:rotate(-114deg)}
-html[data-renderer=fallback] .flat-pins i:nth-child(4){left:69%;top:80%;transform:rotate(126deg)}
-@media(max-aspect-ratio:1/1){
-  html[data-renderer=fallback] .object-label{width:min(25vw,10vh)!important}
-  html[data-renderer=fallback] [data-category="0"]{left:50%!important;top:16%!important}
-  html[data-renderer=fallback] [data-category="1"]{left:50%!important;top:36%!important}
-  html[data-renderer=fallback] [data-category="2"]{left:50%!important;top:57%!important}
-  html[data-renderer=fallback] #desk-info{--pin-size:min(7.5vw,3.9vh);left:50%!important;top:78%!important}
+html[data-renderer=fallback] #desk-info::before{transform:none}
+html[data-renderer=fallback] .flat-pins i:nth-child(1){left:15%;top:12%;transform:rotate(-67deg)}
+html[data-renderer=fallback] .flat-pins i:nth-child(2){left:85%;top:12%;transform:rotate(67deg)}
+html[data-renderer=fallback] .flat-pins i:nth-child(3){left:15%;top:88%;transform:rotate(-113deg)}
+html[data-renderer=fallback] .flat-pins i:nth-child(4){left:85%;top:88%;transform:rotate(113deg)}
+@media(max-aspect-ratio:9999/10000){
+  html[data-renderer=fallback]{
+    --desk-span:calc(100vh - 68px);
+    --desk-span:calc(100dvh - 68px);
+    --desk-size:min(35vw,calc(var(--desk-span) * .1485))
+  }
+  html[data-renderer=fallback] #desk-info{--slot:1.5}
+  html[data-renderer=fallback] :is(.object-label,#desk-info){
+    left:50%!important;top:calc(var(--desk-span) * (.5 + var(--slot) * .225))!important
+  }
 }
 @media(max-width:480px){
   .model-dock{gap:0}

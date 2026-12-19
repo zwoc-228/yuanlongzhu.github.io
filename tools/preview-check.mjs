@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from '../assets/three.module.js';
-import {homePose,posePaper} from '../scene-layout.js';
+import {HOME_TRANSFORMS,posePaper,restProfile,deskSlots,placeOnDesk} from '../scene-layout.js';
 import {fitStudioCamera} from '../camera-rig.js';
 import {createModels} from '../models.js';
 const src=fs.readFileSync('app.js','utf8');
@@ -54,19 +54,27 @@ const run=new Function('T','models','home','camera','innerWidth','innerHeight','
     if(state==='home'){
       assert(root.position.distanceTo(new T.Vector3(home[i].x,0,home[i].z))<.00001);
       assert(Math.abs(root.scale.x-home[i].s)<.00001);
+      assert(Math.abs(root.scale.y-home[i].depth)<.00001&&Math.abs(root.scale.z-home[i].depth)<.00001);
     }else{
-      const point=root.position.clone().project(planCamera);
+      const point=root.position.clone().project(camera);
       assert(Math.abs((point.x+1)*innerWidth/2-slot(i).left-30)<.001);
       assert(Math.abs((1-point.y)*innerHeight/2-slot(i).top-30)<.001);
-      const normal=new T.Vector3(0,1,0).applyQuaternion(root.quaternion).transformDirection(planCamera.matrixWorldInverse);
+      const normal=new T.Vector3(0,1,0).applyQuaternion(root.quaternion).transformDirection(camera.matrixWorldInverse);
       assert(normal.z>.99999);
     }
    });
  }
 `);
 for(const [w,h] of [[320,568],[390,844],[1440,900],[2048,987]])for(const reduced of [false,true]){
- const models=createModels().map(m=>new T.Group().add(m)),home=models.map((m,j)=>homePose(j,w,h));
- const c=new T.PerspectiveCamera(27,w/h,.1,200);fitStudioCamera(c,w,h);
+ const models=createModels().map((m,i)=>{
+   const f=HOME_TRANSFORMS[i];
+   m.scale.set(f[2],f[3],f[5]);
+   if(i===2)posePaper(m);
+   return new T.Group().add(m);
+ });
+ const c=new T.OrthographicCamera(-1,1,1,-1,.1,200);fitStudioCamera(c,w,h);
+ const slots=deskSlots(w,h);
+ const home=models.map((m,j)=>placeOnDesk(c,w,h,slots[j],restProfile(m)));
  run(T,models,home,c,w,h,reduced,assert);
 }
 console.log('PASS: model centering, top projection, reverse navigation and reduced motion.');

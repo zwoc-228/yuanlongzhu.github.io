@@ -4,21 +4,23 @@ globalThis.document={createElement:()=>({getContext:()=>({
 })})};
 import assert from 'node:assert/strict';
 import * as T from '../assets/three.module.js';
+import {createInkModels} from '../ink.js';
 import {createModels} from '../models.js';
-import {HOME_TRANSFORMS,homePose,posePaper,deskSlots,restCorners,placeOnDesk} from '../scene-layout.js';
+import {HOME_TRANSFORMS,homePose,posePaper,deskSlots,restProfile,placeOnDesk} from '../scene-layout.js';
 import {fitStudioCamera} from '../camera-rig.js';
-for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[500,1233],[760,1024],[820,1180],[568,320],[844,390],[768,768],[1024,768],[1363,936],[1440,900],[2048,985],[2560,1232],[3440,1040]]){
- const roots=createModels().map((m,i)=>{const f=HOME_TRANSFORMS[i],pose=homePose(i,w,h),root=new T.Group();if(i===2)posePaper(m);m.scale.set(f[2],f[3],f[5]);root.add(m);root.position.set(pose.x,0,pose.z);root.rotation.y=pose.r;root.scale.setScalar(pose.s);root.userData.corners=restCorners(root);return root;});
+for(const makeGroups of [createModels,()=>createInkModels(true).groups])
+for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[500,1233],[760,1024],[820,1180],[568,320],[844,390],[768,768],[1024,768],[1363,936],[1440,900],[2048,985],[2048,988],[2560,1232],[3440,1040]]){
+ const roots=makeGroups().map((m,i)=>{const f=HOME_TRANSFORMS[i],pose=homePose(i,w,h),root=new T.Group();if(i===2)posePaper(m);m.scale.set(f[2],f[3],f[5]);root.add(m);root.position.set(pose.x,0,pose.z);root.rotation.y=pose.r;root.scale.setScalar(pose.s);root.userData.profile=restProfile(root);return root;});
  const rough=roots.map(r=>new T.Box3().setFromObject(r));
  const portrait=w<h;
  if(portrait)for(const b of rough)assert(b.min.z>-3.8,'Model intersects cyclorama bend');
- const c=new T.PerspectiveCamera();fitStudioCamera(c,w,h,rough);
+ const c=new T.OrthographicCamera();fitStudioCamera(c,w,h);
  const slots=deskSlots(w,h);
  const screen=roots.map((root,i)=>{
-   const slot=slots[i],pose=homePose(i,w,h);
-   const fit=placeOnDesk(c,w,h,slot,root.userData.corners,pose.r,slot.size,pose.s);
+   const slot=slots[i];
+   const fit=placeOnDesk(c,w,h,slot,root.userData.profile);
    root.position.set(fit.x,0,fit.z);
-   root.scale.setScalar(fit.s);
+   root.scale.set(fit.s,fit.depth,fit.depth);
    root.updateMatrixWorld(true);
    return projected([root]);
  });
@@ -52,7 +54,7 @@ for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[500,1233],[760,1024
    const b=new T.Vector3(0,1,0).applyMatrix4(body.matrixWorld).project(c);
    return Math.atan2((b.x-a.x)*w,(b.y-a.y)*h);
  };
- assert(Math.abs(angle()-.23)<1e-6,'Projected pin angle changed '+w+' '+angle());
+ assert(Math.abs(angle())<1e-6,'Projected pin angle changed '+w+' '+angle());
  const x=parseFloat(anchor.style.left),y=parseFloat(anchor.style.top);
  const rx=parseFloat(anchor.style.width)/2,ry=parseFloat(anchor.style.height)/2;
  assert(rx>=22&&ry>=22&&x-rx>0&&x+rx<w&&y-ry>0&&y+ry<h-60,'Pin fit '+w+'×'+h);
@@ -74,7 +76,15 @@ for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[500,1233],[760,1024
  const scatter=assembly.getObjectByName('Loose pins');
  const fallen=scatter.children.filter(o=>o.isGroup);
  assert.equal(fallen.length,4);
- const actual=centre(projected(fallen));
+ const pinBox=projected(fallen);
+ const actual=centre(pinBox);
+ for(const [i,b] of [...screen,pinBox].entries()){
+   const {size,height}=slots[0];
+   assert(Math.abs(b.right-b.left-size)<.05 && Math.abs(b.bottom-b.top-height)<.05,'Unequal size '+[i,w,h]);
+   if(i<3)assert.equal(roots[i].rotation.y,0);
+ }
+ assert(roots[2].children[0].children.every(p=>p.rotation.y===0));
+ if(w===2048&&h===988)console.log('Visible extents', [...screen,pinBox].map(b=>[b.right-b.left,b.bottom-b.top]));
  assert(Math.abs(actual[0]-x)<1.2&&Math.abs(actual[1]-y)<1.2,'Pin cluster centre '+[w,h,x,y,...actual]);
  assert.equal(scatter.children.filter(o=>o.isMesh).length,4);
  assert.equal(assembly.children.filter(o=>o.isLine).length,0,'Ground ring');
@@ -107,7 +117,7 @@ for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[500,1233],[760,1024
    lifts[j]=0;pin.pose(0,lifts);assembly.updateMatrixWorld(true);
  });
  lifts[0]=1;pin.pose(0,lifts);
- assert(angle()<.23,'Pin tilt did not respond to hover');
+ assert(angle()<-.07,'Pin tilt did not respond to hover');
  lifts[0]=0;
  for(const t of [0,.1,.25,.5,.9,1,.5,.18,0]){
   pin.pose(t,lifts);

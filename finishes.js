@@ -198,7 +198,8 @@ const finishes={
 // distance travelled in coloured resin determine the inner reflections.
 const slab=`
  vec3 inward=refract(ray,N,1./1.49);
- vec3 travel=(sign(inward)*extent-localP)/(inward+vec3(.000001));
+ // An axis parallel to the ray cannot be its exit face.
+ vec3 travel=(extent-sign(inward)*localP)/max(abs(inward),vec3(.000001));
  float path=max(0.,min(travel.x,min(travel.y,travel.z)));
  vec3 exitP=localP+path*inward;
  float exitEdge=edgeOfFace(exitP);
@@ -335,7 +336,8 @@ export function shade(mesh,detail,upper=false){
      #include <begin_vertex>
      restP=${name==='Cover'?'restPosition':'position'};
      localP=position;localN=normal;
-     localEye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;
+     vec3 eyeDir=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
+     localEye=localP+(inverse(modelMatrix)*vec4(eyeDir,0.)).xyz;
    `);
    shader.fragmentShader=space+(finish.declarations??'')+'\n'+shader.fragmentShader
    .replace('#include <color_fragment>',`
