@@ -49,8 +49,8 @@ export function createDeskPin(scene,homeButton,slot){
   root.add(pin);
   pin.add(solid,icon);
   scene.add(root);
-  const resin=new T.MeshPhysicalMaterial({color:0xd62915,roughness:.31,clearcoat:.54,clearcoatRoughness:.2});
-  const steel=new T.MeshStandardMaterial({color:0xadb4c1,metalness:.75,roughness:.32});
+  const resin=new T.MeshPhysicalMaterial({color:0xd62915,roughness:.26,ior:1.47,clearcoat:.82,clearcoatRoughness:.11});
+  const steel=new T.MeshStandardMaterial({color:0xadb4c1,metalness:.98,roughness:.135});
   if(!scene.environment){resin.emissive.set(0xd62915);steel.emissive.set(0x92969a);}
   const viewport={value:new T.Vector2()},lines={value:1};
   const cap=lathe(profile,resin);

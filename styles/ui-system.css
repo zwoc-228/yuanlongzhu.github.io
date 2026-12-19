@@ -54,9 +54,9 @@
   color:#2a3540;transition:color .22s,background-color .22s,transform .24s var(--ease)
 }
 #archive{width:100px;height:48px;display:flex;gap:8px;justify-content:center}
-#archive::before{width:62px;height:26px}
+#archive::before{width:54px;height:27px}
 #archive::after{
-  content:"";position:absolute;width:26px;height:3px;background:currentColor;
+  content:"";position:absolute;width:23px;height:2px;background:currentColor;
   opacity:.68;border-radius:6px;transition:transform .22s var(--ease),opacity .16s
 }
 #archive :is(span,svg){
@@ -84,19 +84,11 @@
     0 5px 16px #15203810,0 2px 4px #15203808;
   transition:background-color .36s var(--ease)
 }
-.page-actions:has(#dock-work[hidden]){--count:1}
+.page-actions:has(#dock-work[hidden]){--count:1;--slot:54px}
 .page-actions.with-reading{--count:5}
 .page-actions.with-profile{--count:3}
 .page-actions.with-profile #dock-back{display:grid}
 .page-actions button{width:var(--slot);flex:none;color:inherit}
-/* The tint belongs to the capsule itself. Short pages only have the shell. */
-.page-actions::after{
-  content:"";inset:0;position:absolute;z-index:-1;pointer-events:none;
-  border-radius:inherit;background:color-mix(in srgb,var(--wash) 82%,var(--accent) 18%);
-  clip-path:inset(0 calc(100% - var(--progress,0%)) 0 0);
-  transition:background-color .24s var(--ease);
-}
-.page-actions:not(.has-progress)::after{display:none}
 #read-range{
   position:absolute;inset:auto 7px 0;width:calc(100% - 14px);height:9px;
   cursor:ew-resize;margin:0;opacity:0;touch-action:none
@@ -413,8 +405,10 @@ html[data-renderer=fallback] [data-category="2"]::before{translate:9% 8%;box-sha
   .row-title:lang(zh){font-size:24px}
   .manuscript{font-size:clamp(17px,4.55vw,19px);line-height:1.92}
   .manuscript h1{font-size:31px}
-  .writings .reading-row{grid-template-columns:34px minmax(0,1fr);gap:5px 16px;align-content:start;min-height:clamp(86px,12svh,112px)}
+  .writings .reading-row{grid-template-columns:34px minmax(0,1fr);gap:5px 16px;align-content:start;min-height:clamp(78px,12svh,112px)}
   .writings .reading-row::before{grid-row:1}
+  .writings .reading-row:last-child{min-height:auto}
+  .writings .row-title:lang(zh){padding-left:0}
   .writings .row-title,.english-title{grid-column:2}
   .english-title{font-size:20px;line-height:1.15}
   .caption{gap:10px}

@@ -79,6 +79,11 @@ export function changePage(previous,next,back,commit){
   // Move the real outgoing sheet. Never clone a long, lazily loaded project.
   const retired=document.createElement('div');
   retired.className=layer.className;
+  // Hold the end position as the single live footer moves to the next view.
+  const imprint=old.querySelector(':scope > .colophon');
+  if(imprint&&offset){
+    retired.style.marginBottom=imprint.offsetHeight+parseFloat(getComputedStyle(imprint).marginTop)+'px';
+  }
   retired.append(...layer.childNodes);
   retired.querySelector('#detail-title')?.removeAttribute('id');
   sheet.append(retired);

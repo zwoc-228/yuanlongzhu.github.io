@@ -181,8 +181,21 @@ for(const t of [0,.5,.68,.85,1,.35,0]){
    if(t===1||t===0)assert.equal(shader.uniforms.lineDetail.value,1-t);
    assert(!/;#define/.test(shader.fragmentShader));
    if(mesh.name==='Aluminium'){
-     assert(mesh.material.metalness>.9&&mesh.material.roughness<.45);
-     assert(shader.fragmentShader.includes('brush'));
+     assert(mesh.material.metalness===1&&mesh.material.roughness<.09);
+     assert(shader.fragmentShader.includes('reflect(ray,N)'));
+     g.updateMatrixWorld(true);
+     mesh.onBeforeRender();
+     assert(shader.uniforms.resinHalf.value.x>.5);
+     const resin=g.getObjectByName('Steel');
+     const start=shader.uniforms.toResin.value.clone(),y=resin.position.y;
+     resin.position.y+=.19;
+     g.updateMatrixWorld(true);
+     mesh.onBeforeRender();
+     assert(!start.equals(shader.uniforms.toResin.value));
+     resin.position.y=y;
+     g.updateMatrixWorld(true);
+     mesh.onBeforeRender();
+     assert(start.equals(shader.uniforms.toResin.value));
    }
    if(mesh.name==='Mist'){
      assert.equal(mesh.children.length,0);

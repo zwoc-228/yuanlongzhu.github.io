@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="192" viewBox="0 0 512 192" preserveAspectRatio="none">
+  <defs>
+    <filter id="drift" x="-20%" y="-40%" width="140%" height="180%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".007 .011" numOctaves="3" seed="17" result="flow"/>
+      <feDisplacementMap in="SourceGraphic" in2="flow" scale="88" xChannelSelector="R" yChannelSelector="G"/>
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+    <linearGradient id="ink" x2=".24" y2="1">
+      <stop stop-opacity=".02" stop-color="white"/>
+      <stop offset=".4" stop-opacity=".93" stop-color="white"/>
+      <stop offset=".73" stop-opacity=".74" stop-color="white"/>
+      <stop offset="1" stop-opacity=".04" stop-color="white"/>
+    </linearGradient>
+  </defs>
+  <!-- A static alpha field. Only the two composited layers move. -->
+  <g fill="url(#ink)" filter="url(#drift)">
+    <path d="M-36 156C26 57 96 53 162 131S268 118 259 48C246 -27 406 -4 432 79S534 109 562 80V234H-36Z"/>
+    <path d="M-22 34Q96 -39 165 44T282 91C208 187 191 18 84 68S25 140 -22 94Z"/>
+    <path d="M247 124C333 67 281 28 372 58S427 160 536 77C492 162 452 190 362 112S335 151 247 124Z"/>
+    <path d="M-10 165Q46 47 143 118T236 41Q224 183 124 126T-10 183Z" fill="white" opacity=".78"/>
+  </g>
+</svg>

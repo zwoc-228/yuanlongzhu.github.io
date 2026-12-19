@@ -1,7 +1,7 @@
 // One timer per floating control. A pointer resting over it, keyboard use and
 // a scrub in progress always take priority over the idle timeout.
 function floating(root,render){
-  let timer,over=false,pressed=false,visible=false;
+  let timer,over=false,pressed=false,visible=false,pinned=false;
   function draw(value){
     clearTimeout(timer);
     visible=value;
@@ -9,11 +9,11 @@ function floating(root,render){
   }
   function fold(){
     over=pressed=false;
-    draw(false);
+    if(!pinned)draw(false);
   }
   function idle(ms=3000){
     clearTimeout(timer);
-    if(visible&&!over&&!pressed&&!root.querySelector?.(':focus-visible')&&!root.matches?.(':focus-visible'))
+    if(!pinned&&visible&&!over&&!pressed&&!root.querySelector?.(':focus-visible')&&!root.matches?.(':focus-visible'))
       timer=setTimeout(fold,ms);
   }
   function reveal(){
@@ -54,7 +54,12 @@ function floating(root,render){
   }
   window.addEventListener('blur',fold);
   window.addEventListener('pagehide',fold);
-  return {reveal,fold,get visible(){return visible}};
+  return {
+    reveal,fold,
+    setPinned(value){pinned=value;clearTimeout(timer)},
+    get pinned(){return pinned},
+    get visible(){return visible}
+  };
 }
 
 export function bindArchive(button,open){
@@ -93,7 +98,7 @@ export function bindCapsule(nav){
     if(!e.detail)nav.querySelector('#dock-home').focus({preventScroll:true});
   });
   window.addEventListener('keydown',e=>{
-    if(!cap.visible||e.key!=='Escape'||document.querySelector('dialog[open]'))return;
+    if(cap.pinned||!cap.visible||e.key!=='Escape'||document.querySelector('dialog[open]'))return;
     // Revealing controls on arrival must not steal the page's Back shortcut.
     if(!nav.contains(e.target)){cap.fold();return}
     e.preventDefault();
@@ -109,6 +114,8 @@ export function bindNavigation(nav,archive,open){
   window.addEventListener('pageshow',e=>{if(e.persisted)active?.reveal()});
   return route=>{
     active=route.state==='home'?work:pages;
+    // Only the desk and the Work overview use a disappearing handle.
+    pages.setPinned(active===pages&&route.path!=='#work');
     (active===work?pages:work).fold();
     active.reveal();
   };

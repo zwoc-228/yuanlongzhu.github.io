@@ -417,8 +417,10 @@ function readHash({initial=false,back=false,languageChange=false}={}){
   $('.model-dock').inert=$('.page-actions').inert=state==='home';
   $('.site-header').inert=state!=='home';
 
-  setAppearance?.(route);
-  changePage(languageChange?null:previous,route,back,()=>renderView(route,openCase,{initial,keyboardNav,previous}));
+  changePage(languageChange?null:previous,route,back,()=>{
+    setAppearance?.(route);
+    renderView(route,openCase,{initial,keyboardNav,previous});
+  });
   measureProgress?.(route);
   showNavigation?.(route);
   if(travel){

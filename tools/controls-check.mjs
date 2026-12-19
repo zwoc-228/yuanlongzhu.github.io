@@ -71,8 +71,8 @@ try{
  assert(home.classList.contains('expanded'));assert(!active());
  advance(3200);
  assert(!home.classList.contains('expanded'));
- visit({state:'index'});assert(active());
- advance(2800);visit({state:'index'});advance(500);assert(active());
+ visit({state:'index',path:'#work'});assert(active());
+ advance(2800);visit({state:'index',path:'#work'});advance(500);assert(active());
  advance(2600);assert(!active());
  nav.send('pointerenter',{pointerType:'mouse'});advance(6000);assert(active());
  nav.send('pointerleave',{pointerType:'mouse'});advance(300);assert(active());
@@ -83,9 +83,27 @@ try{
  nav.send('pointerdown',{pointerType:'touch'});advance(4500);assert(active());
  window.dispatchEvent(new Event('pointerup'));advance(3100);assert(!active());
  button.send('click',{detail:1});window.dispatchEvent(new Event('touchmove'));assert(!active());
- visit({state:'index'});window.dispatchEvent(new Event('pointerdown'));assert(!active());
- visit({state:'home'});advance(1600);visit({state:'index'});advance(1600);assert(active());
+ visit({state:'index',path:'#work'});window.dispatchEvent(new Event('pointerdown'));assert(!active());
+ visit({state:'home'});advance(1600);visit({state:'index',path:'#work'});advance(1600);assert(active());
  advance(1500);assert(!active());assert.equal(jobs.size,0);
+ for(const path of ['#writing/index','#design/index','#research/index','#info','#writing/leng-kong-qi','#design/static-travel']){
+   visit({state:'index',path:'#work'});
+   advance(2700);
+   visit({state:'index',path});
+   advance(8000);
+   assert(active()&&button['aria-expanded']==='true',path);
+   nav.send('pointerenter',{pointerType:'mouse'});
+   nav.send('pointerleave',{pointerType:'mouse'});
+   for(const event of ['touchmove','wheel','pointerdown','blur','pagehide']){
+     window.dispatchEvent(new Event(event));advance(4000);assert(active(),path+' '+event);
+   }
+   window.dispatchEvent(Object.assign(new Event('keydown'),{key:'Escape'}));
+   assert(active()&&jobs.size===0);
+ }
+ visit({state:'index',path:'#work'});advance(3100);assert(!active());
+ visit({state:'index',path:'#info'});visit({state:'home'});advance(3100);
+ assert(!active()&&!home.classList.contains('expanded'));
+ console.log('PASS: section and reading controls remain expanded on idle, scroll, blur and keyboard input.');
  console.log('PASS: capsule entry, rapid page changes, idle, mouse return, touch, drag and scroll.');
 }finally{
  globalThis.setTimeout=realTimeout;globalThis.clearTimeout=realClear;

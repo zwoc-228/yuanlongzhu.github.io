@@ -1,4 +1,5 @@
 import * as T from './assets/three.module.js';
+import {shade} from './finishes.js';
 import {finish,surface,block} from './craft.js';
 
 // A single continuous cover wraps the page block.
@@ -38,10 +39,7 @@ function massing(){
   const m=finish(color,kind,kind==='opal'?.84:1);
   const piece=block(g,name,m,w,h,d,x,.002,z,.042);
   piece.userData.grounded=true;
-  if(name==='Aluminium'){
-    Object.assign(m,{metalness:.97,roughness:.31,clearcoat:0});
-    m.customProgramCacheKey=()=>'aluminium';
-  }
+  if(name==='Aluminium')shade(piece,{value:1});
   if(kind==='opal')piece.renderOrder=2;
  }
  return g;

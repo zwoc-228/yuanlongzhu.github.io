@@ -8,7 +8,24 @@ export function clock(now,timeZone){
 export function bindFooter(){
   const root=document.documentElement,button=document.getElementById('appearance');
   const meta=document.querySelector('meta[name="theme-color"]');
-  let internal=false,preference=false;
+  const footer=document.querySelector('.colophon'),utilities=button.parentElement;
+  const main=document.querySelector('main'),article=document.getElementById('detail-card');
+  const narrow=matchMedia('(max-width: 640px)');
+  let internal=false,preference=false,reading=false;
+  // Keep the complete imprint at the end of narrow articles. Only the
+  // controls stay in the thumb zone, clear of the last line of text.
+  function placeImprint(){
+    const inArticle=narrow.matches&&reading;
+    if(inArticle===article.contains(footer))return;
+    if(inArticle){
+      main.before(button);
+      article.append(footer);
+    }else{
+      main.before(footer);
+      utilities.append(button);
+    }
+  }
+  narrow.addEventListener('change',placeImprint);
   try{preference=localStorage.getItem('portfolio.mode')==='dark'}catch{}
   function renderMode(){
     const dark=internal&&preference;
@@ -52,6 +69,8 @@ export function bindFooter(){
   tick();
   return route=>{
     internal=route.state!=='home';
+    reading=!!route.record;
+    placeImprint();
     renderMode();
   };
 }

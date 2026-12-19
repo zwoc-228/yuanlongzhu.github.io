@@ -33,32 +33,57 @@ const tooth=`
 
 const finishes={
  Aluminium:{
-   declarations:tooth,
+   declarations:tooth+`
+     uniform mat4 toRig, toResin;
+     uniform vec3 resinHalf;
+
+     // Intersect the front sample in its own coordinate frame. Its
+     // reflection follows both blocks as they rise and tilt separately.
+     vec3 reflectResin(vec3 environmentLight,vec3 reflected){
+       vec3 origin=(toResin*vec4(localP,1.)).xyz;
+       vec3 dir=mat3(toResin)*reflected;
+       vec3 invRay=1./(dir+vec3(1.e-6));
+       vec3 a=(-resinHalf-origin)*invRay,b=(resinHalf-origin)*invRay;
+       vec3 nearFace=min(a,b), farFace=max(a,b);
+       float nearT=max(max(nearFace.x,nearFace.y),nearFace.z);
+       float farT=min(min(farFace.x,farFace.y),farFace.z);
+       float hit=step(0.,nearT)*smoothstep(-.028,.028,farT-nearT);
+       vec3 p=origin+dir*max(nearT,0.);
+       float up=smoothstep(-.043,.043,nearFace.y-max(nearFace.x,nearFace.z));
+       vec3 blue=mix(vec3(.013,.035,.091),vec3(.14,.219,.396),up);
+       blue+=vec3(.18,.22,.28)*up*bell((p.x+.55*p.z+.05)*3.);
+       blue+=vec3(.026,.043,.081)*(1.-up)*bell((p.x+.31-.38*p.y)*3.8);
+       blue+=vec3(.18,.25,.34)*exp(-abs(abs(p.x)-resinHalf.x)*38.);
+       blue+=vec3(.19,.28,.37)*bell((p.y-resinHalf.y)*56.)*bell((p.z+resinHalf.z)*58.);
+       return mix(environmentLight,blue,hit);
+     }
+   `,
    surface:`
-     // A long brushed grain follows the sheet as it turns over each edge.
-     vec2 st=vec2(restP.x+.34*restP.z,restP.z-restP.y);
-     float brush=.65*filtered(st*vec2(3.2,67.))+.35*filtered(st*vec2(8.,123.));
-     float satin=filtered(st*vec2(1.6,30.));
-     roughnessFactor=clamp(.305+.085*brush+.04*satin,.22,.39);
-     diffuseColor.rgb*=1.+.083*brush;
+     float polish=filtered(restP.xz*47.+restP.y);
+     roughnessFactor=.046+.015*polish;
    `,
    light:`
-     // The broad reflector and its dark flag move with the view-space
-     // reflected ray. Keep the fine scratches anchored to the metal.
-     vec3 reflected=reflect(-normalize(vViewPosition),normal);
-     float sweep=localP.x+.50*localP.z-.26*localP.y+.85*reflected.x-.40*reflected.y;
-     float ribbon=bell((sweep+.24)*2.55);
-     float flag=bell((sweep-.43)*2.75);
-     float sideRamp=smoothstep(-.49,.57,localP.x+.21*localP.y);
-     float roll=mix(.086+.41*sideRamp,.32+.42*ribbon,top);
-     float edge=1.-max(abs(N.x),max(abs(N.y),abs(N.z)));
-     vec3 reflectedStudio=vec3(.96,.985,1.)*roll;
-     reflectedStudio+=vec3(.45,.48,.52)*ribbon*(1.-top);
-     reflectedStudio*=1.-.65*flag;
-     reflectedStudio+=vec3(.96,.98,1.)*edge*1.45;
-     outgoingLight=.43*outgoingLight+reflectedStudio;
-     outgoingLight*=1.+.13*brush+.055*satin;
-     outgoingLight*=mix(vec3(.23,.31,.46),vec3(1.),smoothstep(.31,.98,level));
+     // Finite studio cards behind the samples provide parallax over
+     // broad, nearly planar faces where an infinite map appears flat.
+     vec3 reflected=reflect(ray,N);
+     vec3 P=(toRig*vec4(localP,1.)).xyz;
+     vec3 R=mat3(toRig)*reflected;
+     vec2 card=P.xy+R.xy*((-4.9-P.z)/min(-.04,R.z));
+     float u=card.x+.665+.32*(card.y-3.62);
+     float flag=smoothstep(-.54,-.46,u)*(1.-smoothstep(-.22,.065,u));
+     float softbox=smoothstep(.13,.18,u)*(1.-smoothstep(.52,.94,u));
+     float spill=bell((u+.69)*3.6);
+     vec3 wall=mix(vec3(.11,.14,.19),vec3(.78,.81,.83),smoothstep(-.37,.07,u));
+     wall+=vec3(1.05,1.03,.96)*softbox+vec3(.92,.94,.98)*spill;
+     wall=mix(wall,vec3(.015,.019,.026),.96*flag);
+     wall*=1.-.85*smoothstep(.76,.87,u)+.68*smoothstep(.97,1.52,u);
+     vec3 studio=mix(vec3(.046,.057,.071),vec3(.82,.87,.93),smoothstep(.01,.25,R.y));
+     studio=mix(studio,wall,smoothstep(.23,.50,-R.z)*smoothstep(.14,.36,R.y));
+     vec3 floorBounce=mix(vec3(.15,.17,.21),vec3(.87,.88,.89),smoothstep(.0,.83,P.y));
+     studio=mix(studio,floorBounce,smoothstep(.04,.28,-R.y));
+     studio=reflectResin(studio,reflected);
+     float bevel=1.-max(abs(N.x),max(abs(N.y),abs(N.z)));
+     outgoingLight=mix(studio,outgoingLight,.085+.9*bevel)+vec3(.65,.73,.81)*bevel;
    `
  },
  Silver:{
@@ -66,13 +91,14 @@ const finishes={
    surface:`
      vec2 st=restP.xz+vec2(.27,-1.)*restP.y;
      float cloud=softNoise(st*3.1)+.6*softNoise(st*7.4)+.32*filtered(st*20.);
-     float grit=filtered(st*63.);
+     float grit=filtered(st*63.)+.52*filtered(st*28.);
      vec2 pore=st*17.;
      vec2 cell=floor(pore);
      vec2 uvP=fract(pore)-.5-.54*(vec2(hash21(cell),hash21(cell+5.))-.5);
      float poreSize=.04+.126*hash21(cell-3.);
      float f=clamp(length(fwidth(pore))*.33,.025,.18);
-     float pits=(1.-smoothstep(poreSize-f,poreSize+f,length(uvP)))*step(.76,hash21(cell+9.));
+     float pits=(1.-smoothstep(poreSize-f,poreSize+f,length(uvP)))*step(.76,hash21(cell+9.))
+       *(1.-smoothstep(.52,1.26,length(fwidth(pore))));
      diffuseColor.rgb*=vec3(1.01,1.,.985)*(.92+.22*cloud+.26*grit-.49*pits);
      roughnessFactor=.80+grit*.16+cloud*.072;
    `,
@@ -94,15 +120,15 @@ const finishes={
      float grain=filtered(st*89.);
      float warp=filtered(st*vec2(61.,11.));
      float weft=filtered(st*vec2(9.,72.)+17.);
-     float nap=.54*grain+.31*warp+.34*weft;
+     float nap=.50*grain+.31*warp+.34*weft+.38*filtered(st*32.);
      float hinge=restP.x+1.035;
      float press=bell(hinge*43.);
      float lip=bell((hinge-.026)*72.);
-     diffuseColor.rgb*=1.+.22*nap-.28*press+.12*lip;
+     diffuseColor.rgb*=1.+.27*nap-.28*press+.12*lip;
      roughnessFactor=.54+.25*nap-.10*press;
    `,
    normal:`
-     float ridge=.0014*nap-.0038*press;
+     float ridge=.0026*nap-.0044*press;
      vec3 rise=normalize(dFdx(-vViewPosition))*dFdx(ridge)+normalize(dFdy(-vViewPosition))*dFdy(ridge);
      normal=normalize(normal-rise/max(.005,length(fwidth(vViewPosition))));
    `,
@@ -123,7 +149,7 @@ const finishes={
      float y=restP.y;
      float cut=filtered(vec2(restP.x+restP.z,y*108.));
      float section=filtered(vec2(restP.x+restP.z,y*39.));
-     diffuseColor.rgb*=1.+.26*cut+.18*section;
+     diffuseColor.rgb*=vec3(1.,.985,.95)*(1.+.34*cut+.24*section+.105*filtered(vec2(restP.z,y*19.)));
    `,
    light:`
      float openEdge=opening*smoothstep(-1.14,1.14,localP.x);
@@ -137,9 +163,9 @@ const finishes={
    declarations:tooth+'uniform mat4 otherLeaf;',
    surface:`
      vec2 st=restP.xz;
-     float pulp=filtered(st*78.);
+     float pulp=filtered(st*78.)+.48*filtered(st*34.);
      float fiber=filtered(mat2(.89,.45,-.45,.89)*st*vec2(14.,94.));
-     float tooth=.18*pulp+.13*fiber+.045*softNoise(st*6.);
+     float tooth=.21*pulp+.17*fiber+.045*softNoise(st*6.);
      diffuseColor.rgb*=1.+tooth;
      roughnessFactor=.81+tooth;
    `,
@@ -192,7 +218,9 @@ finishes.Steel={
    vec2 delta=localP.xz-glint*vec2(.56,.65)-vec2(.035,-.09);
    delta.x+=delta.y*.56;
    float softbox=bell(delta.x*3.1)*bell(delta.y*1.63);
-   float reflection=top*(.088*softbox+.017*strip);
+   vec3 R=reflect(ray,N);
+   float gloss=bell((localP.x+R.x*2.2+.46*localP.z-.36)*11.);
+   float reflection=top*(.105*softbox+.017*strip+.056*gloss)+.064*fresnel;
    float pool=bell((exitP.x+.37)*4.7)*bell((localP.y+.23)*3.2);
    body+=vec3(.00,.031,.09)*pool;
    vec3 through=vec3(.002,.024,.075)*bell(exitEdge*7.)*(.22+.53*level)*smoothstep(-.6,.3,-localP.x);
@@ -217,12 +245,12 @@ finishes.Mist={
    float blue=bell((exitP.x+.35)*3.4)*(.33+.67*level);
    blue*=.4+.6*bell((closest.y-.12)*2.5);
    depthTint=mix(depthTint,vec3(.015,.076,.26),.92*blue);
-   vec3 glow=vec3(.23,.46,.57)*halo+vec3(1.38,1.36,1.15)*source;
+   vec3 glow=vec3(.23,.46,.57)*halo+vec3(.74,.76,.72)*source;
    vec3 ice=vec3(.38,.43,.50)*strip*top+vec3(.05,.13,.145)*bell(exitEdge*6.);
    outgoingLight=.11*outgoingLight+depthTint*(.45+.47*level)+glow+ice;
    outgoingLight*=vec3(.80,.97,1.)+vec3(.20,.03,.0)*top;
    outgoingLight+=vec3(.15,.22,.25)*bell((localP.x-.41)*6.)*(1.-top);
-   outgoingLight+=vec3(.79,.91,1.)*(.37*fresnel+.43*bevel+.09*rim);
+   outgoingLight+=vec3(.79,.91,1.)*(.54*fresnel+.59*bevel+.17*rim);
    diffuseColor.a=clamp(.76+.15*smoothstep(.0,.54,path)+.08*source+.06*rim,.63,.99);
  `,
 };
@@ -239,12 +267,26 @@ export function shade(mesh,detail,upper=false){
    extent:{value:geo.boundingBox.getSize(new T.Vector3()).multiplyScalar(.5)}
  };
  if(name==='Steel'){
-   Object.assign(m,{metalness:0,roughness:.17,clearcoat:.78,clearcoatRoughness:.125,ior:1.49});
+   Object.assign(m,{metalness:0,roughness:.14,clearcoat:.84,clearcoatRoughness:.085,ior:1.49});
    mesh.userData.glint=new T.Vector2();
    uniforms.glint={value:mesh.userData.glint};
  }
  if(name==='Silver')Object.assign(m,{metalness:0,roughness:.84,clearcoat:0});
- if(name==='Aluminium')Object.assign(m,{metalness:.97,roughness:.31,clearcoat:0});
+ if(name==='Aluminium'){
+   Object.assign(m,{metalness:1,roughness:.046,clearcoat:0});
+   uniforms.toRig={value:new T.Matrix4()};
+   uniforms.toResin={value:new T.Matrix4()};
+   uniforms.resinHalf={value:new T.Vector3()};
+   let resin;
+   mesh.onBeforeRender=()=>{
+     if(!resin){
+       resin=mesh.parent.getObjectByName('Steel');
+       resin.geometry.boundingBox.getSize(uniforms.resinHalf.value).multiplyScalar(.5);
+     }
+     uniforms.toRig.value.copy(mesh.matrix);
+     uniforms.toResin.value.copy(resin.matrixWorld).invert().multiply(mesh.matrixWorld);
+   };
+ }
  if(name==='Cover')Object.assign(m,{sheen:.32,clearcoat:.057,clearcoatRoughness:.48});
  if(name==='Sheet'){
    const other=mesh.parent.children[upper?0:1];
