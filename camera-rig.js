@@ -10,7 +10,7 @@ export function fitStudioCamera(camera,width,height,homeBoxes=[]){
  camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
  const direction=camera.position.clone().sub(target).normalize();
  const v=new T.Vector3();
- // The vertical arc reserves its lowest interval for the pin group.
+ // The portrait column reserves its lowest interval for the pin group.
  for(let step=0;step<300;step++){
   let fits=true;
   for(const b of homeBoxes)for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){

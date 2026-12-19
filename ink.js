@@ -117,7 +117,7 @@ function renderedBlock(group,name,geo,x,y,z,detail){
  return shade(mesh,detail);
 }
 
-export function createInkModels(hybrid=false){
+export function createInkModels(hybrid=false,outlineStudy=false){
  const pixel={value:new T.Vector2()},detail={value:1};
  const viewport={value:new T.Vector2()},drawing={value:1};
  const contours=[],strength={value:1};
@@ -127,7 +127,7 @@ export function createInkModels(hybrid=false){
  function trace(mesh,lower=false){
    if(mesh.name==='Mist')return;
    if(hybrid){
-     contours.push(attachDrawing(mesh,viewport,drawing,strength,lower));
+     if(outlineStudy)contours.push(attachDrawing(mesh,viewport,drawing,strength,lower));
      return;
    }
    const shell=new T.Mesh(mesh.geometry,outline);

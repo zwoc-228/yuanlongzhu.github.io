@@ -16,7 +16,7 @@ for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[500,1233],[760,1024
  const slots=deskSlots(w,h);
  const screen=roots.map((root,i)=>{
    const slot=slots[i],pose=homePose(i,w,h);
-   const fit=placeOnDesk(c,w,h,slot,root.userData.corners,pose.r,slot.size*(portrait?[.94,.97,.98]:[1,.93,.95])[i],pose.s);
+   const fit=placeOnDesk(c,w,h,slot,root.userData.corners,pose.r,slot.size,pose.s);
    root.position.set(fit.x,0,fit.z);
    root.scale.setScalar(fit.s);
    root.updateMatrixWorld(true);
@@ -39,13 +39,12 @@ for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[500,1233],[760,1024
  const centre=b=>[(b.left+b.right)*.5,(b.top+b.bottom)*.5];
  const layout=slots[3];
  const slot={getBoundingClientRect:()=>({left:w/2+68,top:16,width:80,height:44})};
- const pin=createDeskPin(scene,anchor,slot);
+ const pin=createDeskPin(scene,anchor,slot),lifts=new Float32Array(5);
  pin.layout(c,layout,w,h);
- pin.pose(0,0);
+ pin.pose(0,lifts);
  assert(Math.abs(scene.children[0].position.y)<1e-9);
  const assembly=scene.children[0],body=assembly.children[0],mark=body.getObjectByName('Pin cutout');
- const edge=body.getObjectByName('Contour');
- assert(edge.geometry.drawRange.count>0,'No pin contour');
+ assert(!body.getObjectByName('Contour'));
  assert(!mark.visible);
  const angle=()=>{
    assembly.updateMatrixWorld(true);
@@ -69,7 +68,9 @@ for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[500,1233],[760,1024
    const dx=pt[0]-slots[i].x,dy=pt[1]-slots[i].y;
    assert(Math.max(Math.abs(dx),Math.abs(dy))<Math.max(2,slots[i].size*.012),'Projected centre off '+[w,h,i,dx,dy]);
  }
- if(!portrait)assert(across[0]-across[1]>pitch*.2);
+ assert(Math.max(...across)-Math.min(...across)<3,'Not on a common axis');
+ const mid=(along[0]+along[3])/2;
+ if(!portrait)assert(Math.abs(mid-w/2)<1.5&&Math.abs(across[0]-h/2)<1.5);
  const scatter=assembly.getObjectByName('Loose pins');
  const fallen=scatter.children.filter(o=>o.isGroup);
  assert.equal(fallen.length,4);
@@ -80,7 +81,7 @@ for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[500,1233],[760,1024
  const atRest=fallen.map(o=>o.matrixWorld.clone());
  for(const item of fallen){
    const head=item.getObjectByName('Pushpin');
-   assert(head.getObjectByName('Contour').geometry.drawRange.count>0);
+   assert(!head.getObjectByName('Contour'));
    let low=Infinity;
    for(const mesh of item.children){
      const attr=mesh.geometry.attributes.position,v=new T.Vector3();
@@ -95,11 +96,21 @@ for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[500,1233],[760,1024
    }
    assert(Math.abs(low)<.001*assembly.scale.x,'Floating or submerged pin');
  }
- pin.pose(0,1);
+ const allPins=[body,...fallen];
+ allPins.forEach((pinBody,j)=>{
+   const centre=new T.Vector3(0,.62,0).applyMatrix4(pinBody.matrixWorld).project(c);
+   assert.equal(pin.pick((centre.x+1)*w/2,(1-centre.y)*h/2),j,'Wrong pin picked');
+   lifts[j]=1;
+   pin.pose(0,lifts);
+   assembly.updateMatrixWorld(true);
+   fallen.forEach((o,i)=>assert.equal(!o.matrixWorld.equals(atRest[i]),i+1===j));
+   lifts[j]=0;pin.pose(0,lifts);assembly.updateMatrixWorld(true);
+ });
+ lifts[0]=1;pin.pose(0,lifts);
  assert(angle()<.23,'Pin tilt did not respond to hover');
- assert(edge.geometry.drawRange.count>0);
+ lifts[0]=0;
  for(const t of [0,.1,.25,.5,.9,1,.5,.18,0]){
-  pin.pose(t,0);
+  pin.pose(t,lifts);
   const root=scene.children[0];
   assert(root.scale.x>0&&Number.isFinite(root.position.length()));
   if(t===1){
@@ -111,10 +122,10 @@ for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[500,1233],[760,1024
   }
  }
  pin.layout(c,layout,w,h);
- pin.pose(0,0);
+ pin.pose(0,lifts);
  assembly.updateMatrixWorld(true);
  assert(scatter.visible&&scatter.scale.x===1);
  assert(fallen.every((o,i)=>o.matrixWorld.equals(atRest[i])),'Pins jump on return or resize');
  console.log(w,h,centres.map(p=>p.map(Math.round).join(',')).join('   '));
 }
-console.log('PASS: four-point arc, grounded scatter, contours, hit area, stable return and single flat mark.');
+console.log('PASS: straight alignment, grounded scatter, independent pin lifts, hit area, stable return and single flat mark.');

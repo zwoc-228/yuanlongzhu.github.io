@@ -35,7 +35,6 @@ body,.colophon,.times time,#appearance{transition:color var(--tone-speed) var(--
 .page-actions button{z-index:1}
 #read-range{z-index:2}
 .model-dock span,.colophon,.page-actions,.viewer-bar{font-variation-settings:"opsz" 22}
-.bio header p,.degrees{color:var(--secondary)}
 @media(max-width:980px){
   .utilities .times{display:grid;gap:2px;justify-items:end}
 
@@ -232,7 +231,11 @@ body.home{background:#fff;transition:none}
 }
 :root .page-actions::before{z-index:-2;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 :root #archive::before{box-shadow:var(--cap-shadow)}
-#archive{isolation:isolate}
+#archive{isolation:isolate;color:#35404a}
+.home #archive::before{background:rgba(255,255,255,.89)}
+.home #archive:not(:focus-visible,.expanded,.over) .vapour{opacity:.18}
+.home #archive::after{opacity:.82}
+.home #archive:is(:focus-visible,.expanded,.over)::after{opacity:0}
 .vapour{
   position:absolute;inset:0;pointer-events:none;isolation:isolate;z-index:-1;
   border-radius:inherit;overflow:hidden;opacity:.58;
@@ -257,7 +260,7 @@ body.home{background:#fff;transition:none}
 }
 #archive .vapour{
   z-index:0;width:54px;height:27px;margin:auto;opacity:.51;box-shadow:var(--cap-rim);
-  transition:width .38s var(--ease),height .38s var(--ease)
+  transition:width .38s var(--ease),height .38s var(--ease),opacity .3s var(--ease)
 }
 #archive .vapour::before,#archive .vapour::after{animation-play-state:paused}
 #archive:is(:focus-visible,.expanded,.over) .vapour{width:100%;height:46px}

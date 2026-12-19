@@ -29,9 +29,6 @@ function bibliography(compact){
     const row=element('article','paper',date,text);
     if(!compact){
       text.append(element('p','authors',item.by),element('p','venue',element('cite','',item.venue),', '+item.details));
-      const links=element('div','access',item.url?external(item.url,'',item.access):item.access);
-      if(item.doi)links.append(external('https://doi.org/'+item.doi,'','DOI'));
-      row.append(links);
     }
     list.append(row);
   }
@@ -44,9 +41,8 @@ export function renderIndex(selected,onOpen){
     const info=site.info;
     const bio=$('#index-content .bio');
     bio.querySelector('h2').textContent=info.name;
-    bio.querySelector('header p').textContent=info.role;
     bio.querySelector('.profile-text').replaceChildren(...info.bio.split(/\n\s*\n/).map(p=>element('p','',p)));
-    bio.querySelector('.degrees').replaceChildren(...info.degrees.split('\n').map(p=>element('p','',p)));
+    bio.querySelector('.degrees').replaceChildren(...[info.role,...info.degrees.split('\n')].map(p=>element('p','',p)));
     bio.querySelector('.linkedin').href=info.linkedin;
     mountEditions($('#index-content .editions'));
     return;
@@ -177,12 +173,20 @@ export function renderSpread(page,index,title){
   if(copy[0]?.[0]==='n'){
     const split=body.findIndex(c=>c[0]==='p'||c[0]==='h');
     const meta=body.slice(0,split<0?body.length:split).filter(c=>c[0]==='m');
-    const info=element('header','project-info',
+    const lead=element('div','project-lead',
       element('div','project-id',block(body[0]),block(meta[0])),
-      ...body.filter(c=>c[0]==='t'||c[0]==='s').map(block),
-      element('div','project-facts',
-        element('div','',...meta.slice(1,3).map(block)),
-        element('div','',...meta.slice(3).map(block))));
+      ...body.filter(c=>c[0]==='t'||c[0]==='s').map(block));
+    const facts=element('dl','project-facts');
+    for(const [,raw] of meta.slice(1,4)){
+      const colon=raw.indexOf(':');
+      const label=colon<0?'Type':clean(raw.slice(0,colon));
+      const value=raw.slice(colon+1).trim().split('\n').map(clean).join('\n');
+      facts.append(element('dt',colon<0?'type-label':'',label),
+        element('dd',colon<0?'work-type':'',value));
+    }
+    const credits=element('div','project-credits',facts);
+    for(const note of meta.slice(4))credits.append(block(note));
+    const info=element('header','project-info',lead,credits);
     const opening=element('div','opening',fig(0,captions[0]),info);
     add(opening);
     if(key==='23')add(pair(fig(1),prose(body.slice(split))));

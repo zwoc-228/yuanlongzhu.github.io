@@ -82,6 +82,7 @@
 
   <dialog id="loupe" aria-label="Full screen viewer">
     <div class="viewport" tabindex="0" aria-label="Artwork"></div>
+    <a class="photo-credit" hidden target="_blank" rel="noopener noreferrer">Unsplash <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M3 3h10v10"/></svg></a>
     <nav class="viewer-bar" aria-label="Viewer controls"><i class="vapour" aria-hidden="true"></i>
       <button data-dir="-1" aria-label="Previous image"></button>
       <span class="position" aria-live="polite"></span>
@@ -96,13 +97,13 @@
      <div class="bio">
       <header>
         <h2 tabindex="-1">Yuanlong Zhu</h2>
-        <p>PhD Student, Built Environment, University of Washington</p>
       </header>
       <div class="profile-text">
         <p>My preliminary research focuses on the history of modern architecture in China, particularly the relationships among architecture, media, and ideologies in the early twentieth century. I am especially interested in how nationalism interacted with foreign architectural forms and practices.</p>
         <p>I am also interested in studying architectural communities and the career paths of architects, the historical transformation of architectural institutions from a sociological perspective, and the relationship between the development of social housing and public policy.</p>
       </div>
       <div class="degrees">
+        <p>PhD Student, Built Environment, University of Washington</p>
         <p>M.S. Advanced Architectural Design, Columbia University (2024)</p>
         <p>B.Arch., Huazhong University of Science and Technology, China (2023)</p>
       </div>
@@ -114,19 +115,7 @@
          <button aria-pressed="false">CV</button>
          <button aria-pressed="false">Résumé</button>
        </div>
-       <button class="proof" aria-label="Enlarge"></button>
-       <div class="edition-bar">
-         <div class="stepper">
-           <button data-dir="-1" aria-label="Previous page"></button>
-           <span class="position" aria-live="polite"></span>
-           <button data-dir="1" aria-label="Next page"></button>
-         </div>
-         <div class="sources">
-           <a href="https://unsplash.com/@zwoc228" target="_blank" rel="noopener noreferrer">Unsplash <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M3 3h10v10"/></svg></a>
-           <a hidden href="documents/Yuanlong-Zhu-CV.pdf" target="_blank" rel="noopener noreferrer">CV · PDF <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M3 3h10v10"/></svg></a>
-           <a hidden href="documents/Yuanlong-Zhu-Resume.pdf" target="_blank" rel="noopener noreferrer">Résumé · PDF <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M3 3h10v10"/></svg></a>
-         </div>
-       </div>
+       <div class="media-flow"></div>
      </section>
     </article>
   </template>

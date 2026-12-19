@@ -45,7 +45,8 @@ let hoveredModel=-1,keyboardNav=false;
 window.addEventListener('keydown',()=>{keyboardNav=true},true);
 window.addEventListener('pointerdown',()=>{keyboardNav=false},true);
 const pointerHover=matchMedia('(any-hover:hover) and (any-pointer:fine)');
-let pinOver=false,pinLift=0;
+let pinOver=-1;
+const pinLifts=new Float32Array(5);
 function drawFrame() {
   if (!renderer || !scene || !camera) return;
   // Every surface uses the same world matrices and camera for this frame.
@@ -53,7 +54,7 @@ function drawFrame() {
   const activeCamera=moving?planCamera:camera;
   if(ink)ink.update(dockAmount,renderer.getPixelRatio(),innerWidth,innerHeight,activeCamera);
   if(contactShadows)syncContactShadows();
-  deskPin?.pose(dockAmount,pinLift,activeCamera);
+  deskPin?.pose(dockAmount,pinLifts);
   renderer.setRenderTarget(null);
   renderer.render(scene,activeCamera);
 }
@@ -308,10 +309,11 @@ function updateScene(dt, now) {
     }
   }
 
-  const aim=pinOver&&!transition&&!reduced?1:0;
-  if(pinLift!==aim){
-    pinLift=aim+(pinLift-aim)*Math.exp(-dt*16);
-    if(Math.abs(pinLift-aim)<.002)pinLift=aim;
+  for(let i=0;i<pinLifts.length;i++){
+    const aim=i===pinOver&&!transition&&!reduced?1:0;
+    if(pinLifts[i]===aim)continue;
+    const next=aim+(pinLifts[i]-aim)*Math.exp(-dt*15);
+    pinLifts[i]=reduced||Math.abs(next-aim)<.002?aim:next;
     flags|=FRAME_RENDER|FRAME_ACTIVE;
   }
   if(transition)return flags|updateTransition(dt);
@@ -358,7 +360,7 @@ function layout(request = true) {
   updateHomeComposition(models.map((root,i)=>{
     const slot=slots[i],pose=home[i];
     return placeOnDesk(camera,w,h,slot,root.userData.corners,pose.r,
-      slot.size*(w<h?[.94,.97,.98]:[1,.93,.95])[i],pose.s);
+      slot.size,pose.s);
   }));
   deskPin.layout(camera,slots[3],w,h);
   if(transition){
@@ -407,7 +409,7 @@ function readHash({initial=false,back=false,languageChange=false}={}){
   const previous=current;
   const crossing=previous&&previous.state!==route.state;
   const travel=crossing&&!graphicsLost&&models.length&&runtime;
-  if(crossing)pinOver=false;
+  if(crossing)pinOver=-1;
   if(!initial&&crossing)hoverModel(-1);
   if(travel)document.body.classList.add('is-transitioning');
   current=route;
@@ -508,11 +510,16 @@ function bindUI(){
     runtime?.request(FRAME_ACTIVE);
   }
   for(const pin of pins){
-    pin.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')liftPin(true)});
-    pin.addEventListener('focus',()=>{if(pin.matches(':focus-visible'))liftPin(true)});
-    for(const name of ['pointerleave','pointercancel','blur'])pin.addEventListener(name,()=>liftPin(false));
+    function pointPin(e){
+      if(e.pointerType!=='mouse'||transition)return;
+      liftPin(pin.id==='desk-info'?deskPin?.pick(e.clientX,e.clientY)??-1:0);
+    }
+    pin.addEventListener('pointerenter',pointPin);
+    pin.addEventListener('pointermove',pointPin);
+    pin.addEventListener('focus',()=>{if(pin.matches(':focus-visible'))liftPin(0)});
+    for(const name of ['pointerleave','pointercancel','blur'])pin.addEventListener(name,()=>liftPin(-1));
   }
-  window.addEventListener('blur',()=>{liftPin(false);point(-1)});
+  window.addEventListener('blur',()=>{liftPin(-1);point(-1)});
   window.addEventListener('keydown',e=>{
     if($('#loupe').open||e.target.matches('input[type=range]')&&e.key!=='Escape')return;
     if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;

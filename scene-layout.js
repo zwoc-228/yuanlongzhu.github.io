@@ -7,8 +7,7 @@ export const HOME_TRANSFORMS=[
  [1.76,-.74,.885,1.085,-.235,.947]
 ];
 
-// Place the two inner objects on a shallow arc. Account for the extra
-// height of the blocks and for the eye-level change in portrait.
+// Initial world-space poses for the camera fit. Final spacing is in screen pixels.
 export function homePose(index,width,height=844){
  const f=HOME_TRANSFORMS[index];
  if(width<height)return {
@@ -35,12 +34,12 @@ export function posePaper(model,open=0,fold=0){
 export function deskSlots(w,h){
  if(w<h){
    const span=h-68;
-   return [0,1,2,3].map(i=>({x:w/2,y:span*(.1625+.225*i),size:Math.min(w*.35,span*.15)}));
+   return [0,1,2,3].map(i=>({x:w/2,y:span*(.1625+.225*i),size:Math.min(w*.35,span*.15)*[.94,.97,.98,.95][i]}));
  }
  const pitch=Math.min(.224*w,.535*h);
  return [0,1,2,3].map(i=>({
-   x:w/2+(i-1.5)*pitch,y:h*.512+(i===0||i===3?1:-1)*pitch*.123,
-   size:pitch*.69
+   x:w/2+(i-1.5)*pitch,y:h*.5,
+   size:pitch*[.665,.654,.686,.651][i]
  }));
 }
 

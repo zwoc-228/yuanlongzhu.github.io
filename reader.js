@@ -16,9 +16,10 @@ function swipe(element,step){
   },{passive:true});
 }
 
-function preview(container,item,large=false){
+function preview(container,item,large=false,lazy=false){
   const img=new Image(item.width,item.height);
   img.alt=item.alt;
+  if(lazy)img.loading='lazy';
   img.draggable=false;
   img.decoding='async';
   const src=large&&item.large||item.src;
@@ -43,7 +44,8 @@ let fullScreen;
 export function setupViewer(){
   const dialog=$('#loupe'),view=dialog.querySelector('.viewport');
   const zoom=dialog.querySelector('.magnify'),position=dialog.querySelector('.position');
-  let items=[],current=0,zoomed=false,sync=null;
+  const credit=dialog.querySelector('.photo-credit');
+  let items=[],current=0,zoomed=false;
   function dimensions(){
     const img=view.querySelector('img');
     if(!img)return;
@@ -72,11 +74,12 @@ export function setupViewer(){
     preview(view,items[current],true);
     position.textContent=count(current,items.length);
     enlarge(false);
-    sync?.(current);
+    credit.hidden=!items[current].link;
+    if(credit.hidden)credit.removeAttribute('href');
+    else credit.href=items[current].link;
   }
-  fullScreen=(collection,index,onChange)=>{
+  fullScreen=(collection,index)=>{
     items=collection;
-    sync=onChange;
     dialog.showModal();
     show(index);
   };
@@ -118,7 +121,6 @@ export function setupViewer(){
   });
   dialog.addEventListener('close',()=>{
     if(dialog.open)return;
-    sync=null;
     items=[];
     view.replaceChildren();
   });
@@ -133,52 +135,71 @@ export function setupViewer(){
       const img=n.querySelector('img');
       return {src:n.dataset.src,width:+n.dataset.width,height:+n.dataset.height,alt:img?.alt||n.ariaLabel};
     });
-    fullScreen(collection,buttons.indexOf(button),null);
+    fullScreen(collection,buttons.indexOf(button));
   });
+}
+
+// Consecutive vertical photographs share a row, at exactly the same height.
+// A single portrait keeps its shape. Each document page gets the full column.
+export function editionRows(items,photos){
+  const portrait=item=>item && item.width<item.height;
+  const rows=[];
+  for(let i=0;i<items.length;i++){
+    const row=[i];
+    if(photos && portrait(items[i]) && portrait(items[i+1]))row.push(++i);
+    rows.push(row);
+  }
+  return rows;
 }
 
 export function mountEditions(root){
   const tabs=[...root.querySelectorAll('.edition-tabs button')];
-  const sources=[...root.querySelectorAll('.sources a')];
-  const proof=root.querySelector('.proof');
-  const position=root.querySelector('.position');
+  const flow=root.querySelector('.media-flow');
+  const scroller=root.closest('.page-surface');
   const groups=[site.photography,cv,resume];
-  const indexes=[0,0,0];
-  let group=0;
-  function choose(g,i){
+  function choose(g){
     const list=groups[g];
-    const index=wrap(i,list.length);
-    const item=list[index];
-    indexes[g]=index;
-    group=g;
-    tabs.forEach((t,j)=>{
-      t.setAttribute('aria-pressed',String(g===j));
-      sources[j].hidden=j!==g;
+    // Switch at the start of the column, even from a deeply scrolled stream.
+    const offset=root.getBoundingClientRect().top-parseFloat(getComputedStyle(tabs[0].parentElement).top);
+    if(offset<0)scroller.scrollTop+=offset;
+    tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',String(i===g)));
+    const pages=list.map((item,i)=>{
+      const button=document.createElement('button');
+      button.className='proof';
+      button.setAttribute('aria-label','Enlarge · '+item.alt);
+      button.style.aspectRatio=item.width+' / '+item.height;
+      button.onclick=()=>fullScreen(list,i);
+      preview(button,item,false,i>1);
+      return button;
     });
-    proof.classList.toggle('document',g!==0);
-    proof.setAttribute('aria-label','Enlarge · '+item.alt);
-    if(!g){
-      sources[0].href=item.link;
-      proof.style.setProperty('--photo-ratio',item.width+' / '+item.height);
+    flow.replaceChildren(...editionRows(list,g===0).map(indices=>{
+      const row=document.createElement('div');
+      row.className='media-row';
+      const item=list[indices[0]];
+      if(indices.length===2){
+        row.style.gridTemplateColumns=indices.map(i=>(100*list[i].width/list[i].height)+'fr').join(' ');
+      }else if(!g && item.width<item.height)row.classList.add('portrait');
+      row.append(...indices.map(i=>pages[i]));
+      return row;
+    }));
+    if(!g && location.search==='?draft'){
+      const selected=pages[Number(window.frameElement?.dataset.photo)];
+      if(selected && selected!==pages[0])queueMicrotask(()=>{
+        if(root.isConnected)selected.scrollIntoView({block:'center',behavior:'instant'});
+      });
     }
-    position.textContent=count(index,list.length);
-    preview(proof,item);
   }
-  const move=d=>choose(group,indexes[group]+d);
-  tabs.forEach((t,j)=>t.onclick=()=>choose(j,indexes[j]));
-  root.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>move(Number(b.dataset.dir)));
-  proof.onclick=()=>fullScreen(groups[group],indexes[group],i=>{
-    if(i!==indexes[group])choose(group,i);
-  });
-  root.addEventListener('keydown',e=>{
-    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  tabs.forEach((tab,i)=>{
+    tab.onclick=()=>choose(i);
+    tab.onkeydown=e=>{
+      if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
       e.preventDefault();
-      move(e.key==='ArrowLeft'?-1:1);
-    }
+      const target=wrap(i+(e.key==='ArrowLeft'?-1:1),tabs.length);
+      tabs[target].focus({preventScroll:true});
+      choose(target);
+    };
   });
-  swipe(proof,move);
-  const photo=location.search==='?draft'?Number(window.frameElement?.dataset.photo):0;
-  choose(0,Number.isSafeInteger(photo)&&photo>=0?photo:0);
+  choose(0);
 }
 
 export function pageProgress(top,height,viewport){

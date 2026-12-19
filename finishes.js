@@ -120,15 +120,17 @@ const finishes={
      float grain=filtered(st*89.);
      float warp=filtered(st*vec2(61.,11.));
      float weft=filtered(st*vec2(9.,72.)+17.);
-     float nap=.50*grain+.31*warp+.34*weft+.38*filtered(st*32.);
+     // Fine broken fibres in a matte paper wrap, anchored through the fold.
+     float flakes=filtered(mat2(.83,.55,-.55,.83)*st*vec2(42.,83.));
+     float nap=.54*grain+.20*warp+.22*weft+.28*filtered(st*33.)+.37*flakes;
      float hinge=restP.x+1.035;
      float press=bell(hinge*43.);
      float lip=bell((hinge-.026)*72.);
-     diffuseColor.rgb*=1.+.27*nap-.28*press+.12*lip;
-     roughnessFactor=.54+.25*nap-.10*press;
+     diffuseColor.rgb*=1.+.33*nap-.23*press+.09*lip;
+     roughnessFactor=.79+.14*nap-.08*press;
    `,
    normal:`
-     float ridge=.0026*nap-.0044*press;
+     float ridge=.0034*nap-.0044*press;
      vec3 rise=normalize(dFdx(-vViewPosition))*dFdx(ridge)+normalize(dFdy(-vViewPosition))*dFdy(ridge);
      normal=normalize(normal-rise/max(.005,length(fwidth(vViewPosition))));
    `,
@@ -137,9 +139,9 @@ const finishes={
      float turn=1.-smoothstep(-1.20,-1.10,restP.x);
      float rim=exp(-max(0.,min(1.216-abs(restP.x),1.628-abs(restP.z)))*51.);
      float slack=1.-smoothstep(.020,.20,abs(restP.x+1.16));
-     outgoingLight*=mix(.70,1.12,smoothstep(-1.8,1.4,restP.z-.60*restP.x));
+     outgoingLight*=mix(.82,1.07,smoothstep(-1.8,1.4,restP.z-.60*restP.x));
      outgoingLight*=1.-.14*slack-.19*turn;
-     outgoingLight+=vec3(1.,.63,.34)*(.114*sheenBand*(1.+.45*nap)+.13*rim+.19*lip)*top;
+     outgoingLight+=vec3(1.,.63,.34)*(.058*sheenBand*(1.+.64*nap)+.073*rim+.13*lip)*top;
      outgoingLight+=vec3(.24,.060,.008)*turn*(1.-top);
    `
  },
@@ -207,7 +209,18 @@ const slab=`
 `;
 
 finishes.Steel={
- declarations:'uniform vec2 glint;',
+ declarations:tooth+`uniform vec2 glint;
+   // Density along the refracted ray, in local units. A change of angle
+   // reveals a different layer without a repeating texture or an idle loop.
+   float wisp(vec3 p){
+     vec2 q=vec2(p.x+.24*p.z,p.y-.53*p.z);
+     q+=.15*vec2(softNoise(q*4.1+p.z),softNoise(q.yx*4.6-p.z));
+     float curl=softNoise(3.5*q-1.8*p.z)+.28*softNoise(q*11.+p.z);
+     float strand=q.y-.37*q.x+.035+.31*curl;
+     return (.37*bell(strand*4.7)+.64*bell(strand*18.)+.26*bell((strand-.095)*27.))
+                *bell((q.x+.13)*1.7);
+   }
+ `,
  light:slab+`
    vec3 transmittance=exp(-path*vec3(5.7,3.88,2.35));
    float floorLight=smoothstep(-.46,.19,-exitP.y);
@@ -228,6 +241,17 @@ finishes.Steel={
    outgoingLight=outgoingLight*.57+body*(.33+.60*level)+through+bevelTint
       +vec3(.85,.94,1.)*reflection+vec3(.05,.08,.14)*strip*(1.-top)*.24;
    outgoingLight*=mix(.69,1.,smoothstep(0.,.27,level));
+   vec3 sampleP=localP-.025*vec3(glint.x,glint.y,0.);
+   float mist=0.;
+   for(int i=0;i<5;i++){
+     float depth=(float(i)+.5)*.2;
+     mist+=wisp(sampleP+depth*path*inward)*(.26-.13*depth);
+   }
+   vec2 dustUV=(sampleP.xy+sampleP.z*vec2(.15,-.72))*32.;
+   vec2 cell=floor(dustUV);
+   float speck=step(.932,hash21(cell))*bell(length(fract(dustUV)-.5)*4.8);
+   speck*=1.-smoothstep(.42,1.,length(fwidth(dustUV)));
+   outgoingLight+=vec3(.079,.189,.265)*(.65*mist+speck*(mist+.11))*min(1.,path*2.);
    float baseLight=bell((localP.y+.39+.05*localP.x)*13.)*bell((localP.x+.34)*2.1);
    outgoingLight+=vec3(.004,.038,.073)*baseLight*(1.-top);
  `
@@ -287,7 +311,7 @@ export function shade(mesh,detail,upper=false){
      uniforms.toResin.value.copy(resin.matrixWorld).invert().multiply(mesh.matrixWorld);
    };
  }
- if(name==='Cover')Object.assign(m,{sheen:.32,clearcoat:.057,clearcoatRoughness:.48});
+ if(name==='Cover')Object.assign(m,{roughness:.79,sheen:.17,sheenRoughness:.91,clearcoat:0});
  if(name==='Sheet'){
    const other=mesh.parent.children[upper?0:1];
    uniforms.otherLeaf={value:new T.Matrix4()};

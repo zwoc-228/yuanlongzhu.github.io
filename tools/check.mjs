@@ -163,8 +163,14 @@ for(const [w,h] of [[390,844],[1363,936],[2048,990]]){
    assert(Math.abs(uniforms.pixel.value.x*w-uniforms.pixel.value.y*h)<1e-6);
  }
 }
-console.log('PASS: rounded ink surfaces, uniform contour width and front-facing blocks in the arc.');
-const mixed=createInkModels(true);
+console.log('PASS: rounded ink surfaces, uniform contour width and front-facing blocks.');
+const studioDesk=createInkModels(true);
+for(const g of studioDesk.groups)g.traverse(node=>{
+ assert(!['Contour','Ridge','Occluded'].includes(node.name));
+});
+console.log('PASS: studio desk renders material edges without drawing overlays.');
+// Keep checking the optional drafting study, independent of the live finish.
+const mixed=createInkModels(true,true);
 const combined=mixed.groups.map(g=>new T.Group().add(g));
 const grounding=createContactShadows(combined);
 const eye=new T.PerspectiveCamera(27,1440/900,.1,200);

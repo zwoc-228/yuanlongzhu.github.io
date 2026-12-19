@@ -1,6 +1,5 @@
 import * as T from './assets/three.module.js';
 import {placeOnDesk} from './scene-layout.js';
-import {attachDrawing} from './contours.js';
 
 const profile=[[0,.34],[.224,.34],[.235,.352],[.234,.377],[.22,.397],[.152,.444],
   [.125,.477],[.114,.52],[.105,.811],[.12,.85],[.171,.867],[.18,.883],
@@ -27,22 +26,6 @@ function cutout(){
   return icon;
 }
 
-function hiddenRim(radius,y,count){
-  const pts=[];
-  for(let i=0;i<=96;i++){
-    const angle=2*Math.PI*i/96;
-    pts.push(new T.Vector3(Math.sin(angle)*radius,y,Math.cos(angle)*radius));
-  }
-  const period=2*Math.PI*radius/count;
-  const ink=new T.LineDashedMaterial({color:0x593225,
-    dashSize:period*.56,gapSize:period*.44,transparent:true,depthWrite:false,
-    depthFunc:T.GreaterDepth,toneMapped:false});
-  const ring=new T.Line(new T.BufferGeometry().setFromPoints(pts),ink);
-  ring.computeLineDistances();
-  ring.renderOrder=4;
-  return ring;
-}
-
 export function createDeskPin(scene,homeButton,slot){
   const root=new T.Group(),pin=new T.Group(),solid=new T.Group();
   const icon=cutout();
@@ -52,13 +35,10 @@ export function createDeskPin(scene,homeButton,slot){
   const resin=new T.MeshPhysicalMaterial({color:0xd62915,roughness:.26,ior:1.47,clearcoat:.82,clearcoatRoughness:.11});
   const steel=new T.MeshStandardMaterial({color:0xadb4c1,metalness:.98,roughness:.135});
   if(!scene.environment){resin.emissive.set(0xd62915);steel.emissive.set(0x92969a);}
-  const viewport={value:new T.Vector2()},lines={value:1};
   const cap=lathe(profile,resin);
   cap.name='Pushpin';
   const needle=lathe([[0,0],[.021,.105],[.021,.38],[0,.38]],steel);
-  const rim=hiddenRim(.234,.377,11);
-  solid.add(needle,cap,rim);
-  const trace=attachDrawing(cap,viewport,lines,lines);
+  solid.add(needle,cap);
   const vertical=new T.Vector3(0,1,0);
 
   const canvas=document.createElement('canvas');
@@ -83,11 +63,10 @@ export function createDeskPin(scene,homeButton,slot){
   const scatter=new T.Group();
   scatter.name='Loose pins';
   root.add(scatter);
-  const contact=shadow.material.clone();
   const vary=range=>(Math.random()-.5)*2*range;
   // Sample four separated patches only once. A resize or a back gesture
   // must reproduce the same arrangement, including the contact shadows.
-  const fallen=[[-1.18,-1.39,-.51],[1.46,-.6,.47],[-1.43,.82,2.64],[.77,1.64,1.04]]
+  const fallen=[[-1.10,-1.47,-.51],[1.23,-.72,.47],[-1.25,.98,2.64],[.80,1.68,1.04]]
     .map(([x,z,a])=>{
       x+=vary(.12);z+=vary(.14);a+=vary(.22);
       const axis=new T.Vector3(Math.cos(a),sideSlope,Math.sin(a)).normalize();
@@ -97,19 +76,29 @@ export function createDeskPin(scene,homeButton,slot){
       lying.add(needle.clone(),head);
       lying.quaternion.setFromUnitVectors(vertical,axis);
       lying.position.set(x-.62*axis.x,tipHeight,z-.62*axis.z);
-      const shade=new T.Mesh(shadow.geometry,contact);
+      const shade=new T.Mesh(shadow.geometry,shadow.material.clone());
       shade.scale.set(1.48,1.24,1);
       shade.rotation.set(-Math.PI/2,-a,0,'YXZ');
       shade.position.set(x+.035,.001,z+.028);
       scatter.add(lying,shade);
-      return attachDrawing(head,viewport,lines,lines);
+      return {lying,shade,rest:lying.quaternion.clone()};
     });
 
   const start=new T.Vector3(),end=new T.Vector3();
   const up=new T.Quaternion(),front=new T.Quaternion(),lean=new T.Quaternion();
   const direction=new T.Vector3();
   const tilt=.36,docked=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-tilt);
-  let size,small,homeCamera;
+  let size,small,pixels;
+  // Project each handle once at rest. Keep its hover region still as it rises.
+  const centres=Array.from({length:5},()=>new T.Vector3());
+  function pick(x,y){
+    let best=-1,min=Math.max(16,pixels*.78);
+    for(const [i,c] of centres.entries()){
+      const distance=Math.hypot(x-c.x,y-c.y);
+      if(distance<min){min=distance;best=i}
+    }
+    return best;
+  }
   // Sample each lathed part at its actual angle. The solid pins, including
   // their needles, determine the centre independently of the random scatter.
   scatter.updateMatrixWorld(true);
@@ -121,18 +110,12 @@ export function createDeskPin(scene,homeButton,slot){
     }
   }
   function layout(camera,target,w,h){
-    homeCamera=camera;
-    viewport.value.set(w,h);
     const mobile=w<h;
     const {x,y}=target;
-    const pixels=mobile?Math.min(h*.038,w*.076,44):Math.min(target.size*.187,78);
     const unit=2*Math.tan(T.MathUtils.degToRad(camera.fov/2))/h;
-    const pose=placeOnDesk(camera,w,h,target,outline,0,null,pixels*unit*camera.position.length());
-    start.set(pose.x,0,pose.z);
-    const depth0=-start.clone().applyMatrix4(camera.matrixWorldInverse).z;
-    size=pixels*unit*depth0;
-    const aligned=placeOnDesk(camera,w,h,target,outline,0,null,size);
+    const aligned=placeOnDesk(camera,w,h,target,outline,0,target.size,target.size*.24*unit*camera.position.length());
     start.set(aligned.x,0,aligned.z);
+    size=aligned.s;
     // Compensate for the perspective at the right edge. The projected
     // incline is 13 degrees even when the phone camera looks down steeply.
     const eye=start.clone().applyMatrix4(camera.matrixWorldInverse),depth=-eye.z;
@@ -140,6 +123,15 @@ export function createDeskPin(scene,homeButton,slot){
     const rake=mobile?.54:.045,d=s-c*rake;
     direction.set(Math.tan(.23)*(c+s*rake+eye.y*d/depth)-eye.x*d/depth,1,-rake).normalize();
     lean.setFromUnitVectors(vertical,direction);
+    pixels=size/(unit*depth);
+    centres[0].copy(direction).multiplyScalar(.62);
+    fallen.forEach(({rest,lying},i)=>{
+      centres[i+1].set(0,.62,0).applyQuaternion(rest).add(lying.position);
+    });
+    for(const centre of centres){
+      centre.multiplyScalar(size).add(start).project(camera);
+      centre.set((centre.x+1)*w/2,(1-centre.y)*h/2,0);
+    }
 
     const box=slot.getBoundingClientRect();
     small=box.height*.63*18*unit;
@@ -149,9 +141,11 @@ export function createDeskPin(scene,homeButton,slot){
        .applyMatrix4(camera.matrixWorld);
     // One focus stop and one pointer target for the whole arrangement.
     Object.assign(homeButton.style,{left:x+'px',top:y+'px',
-      width:Math.max(48,pixels*5.2)+'px',height:Math.max(48,pixels*(mobile?4.8:4.1))+'px'});
+      width:Math.max(48,aligned.box.max.x-aligned.box.min.x+10)+'px',
+      height:Math.max(48,aligned.box.max.y-aligned.box.min.y+10)+'px'});
   }
-  function pose(t,hover,camera=homeCamera){
+  function pose(t,lifts){
+    const hover=lifts[0];
     root.position.lerpVectors(start,end,t);
     root.quaternion.slerpQuaternions(up,front,t);
     root.scale.setScalar(T.MathUtils.lerp(size,small,t));
@@ -166,18 +160,21 @@ export function createDeskPin(scene,homeButton,slot){
     icon.material.opacity=flat;
     icon.visible=flat>0;
     solid.visible=flat<1;
-    lines.value=1-T.MathUtils.smoothstep(t,.12,.76);
-    if(solid.visible)trace(camera);
-    rim.material.opacity=.55*lines.value;
     const spread=1-T.MathUtils.smoothstep(t,0,.36);
     scatter.visible=spread>0;
     if(scatter.visible){
       scatter.scale.setScalar(spread);
-      contact.opacity=spread;
-      for(const draw of fallen)draw(camera);
+      for(const [i,{lying,rest,shade}] of fallen.entries()){
+        const amount=lifts[i+1]*spread;
+        lying.position.y=tipHeight+.16*amount;
+        lying.quaternion.copy(rest);
+        if(amount)lying.rotateX((i%2?1:-1)*.11*amount);
+        shade.material.opacity=spread*(1-.36*amount);
+        shade.scale.set(1.48+.18*amount,1.24+.16*amount,1);
+      }
     }
     shadow.material.opacity=(1-t)*(1-hover*.28);
     shadow.visible=t<1;
   }
-  return {layout,pose};
+  return {layout,pose,pick};
 }
